@@ -28,11 +28,12 @@ $menuItems = [
 // Pick lists (0.5): multi-selects fed by `yootheme.builder.popups`, which the CMS adapter fills in
 // the customizer (BuilderOptions). The value is a list; the text fields of older versions keep
 // working and stay visible only while they hold something.
+// PoC: live, searchable pick list (assets/picker.js, route popups/options). Same stored value as
+// the 0.5 native multi-select: a list of strings.
 $pick = static fn(string $list): array => [
-    'type' => 'select',
+    'type' => 'popups-picker',
+    'source' => $list,
     'default' => [],
-    'options' => [['evaluate' => "(yootheme.builder.popups || {}).{$list} || []"]],
-    'attrs' => ['multiple' => true, 'class' => 'uk-height-small'],
 ];
 $typed = static fn(string $field): array => [
     'description' => 'Typed in an older version, still applied together with the list above. Clear it to use only the list.',

@@ -14,6 +14,11 @@ if (!class_exists(\Joomla\CMS\Factory::class)) {
 }
 
 return [
+    // Live pick lists (field type `popups-picker`); YOOtheme's guard: edit rights + CSRF header.
+    'routes' => [
+        ['get', '/popups/options', [BuilderOptions::class, 'search']],
+    ],
+
     'events' => [
         // Choices for the Popup element's pick lists, only built for the customizer.
         BuilderConfig::class => [BuilderOptions::class => 'handle'],

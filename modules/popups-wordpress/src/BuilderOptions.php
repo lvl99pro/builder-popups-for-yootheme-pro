@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Popups\WordPress;
 
+use Popups\OptionSearch;
 use YOOtheme\Builder\BuilderConfig;
+use YOOtheme\Http\Request;
+use YOOtheme\Http\Response;
 
 /**
  * Choices for the Popup element's pick lists ("Show on pages", content types, categories and
@@ -31,6 +34,27 @@ final class BuilderOptions
         } catch (\Throwable) {
             // A failing list must never break the builder: the fields just stay empty.
         }
+    }
+
+    /**
+     * GET popups/options (field type `popups-picker`): the lists are rebuilt on every call, so an
+     * item created after the customizer opened shows up. YOOtheme's route guard already limits it
+     * to users who may edit the theme.
+     */
+    public static function search(Request $request, Response $response): Response
+    {
+        try {
+            $lists = self::lists();
+        } catch (\Throwable) {
+            $lists = [];
+        }
+
+        return $response->withJson(OptionSearch::fromQuery(
+            $lists,
+            $request->getQueryParam('source'),
+            $request->getQueryParam('search'),
+            $request->getQueryParam('picked'),
+        ));
     }
 
     /** @return array<string, list<array<string, mixed>>> */
