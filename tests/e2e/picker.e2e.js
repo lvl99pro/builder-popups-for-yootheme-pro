@@ -133,13 +133,53 @@ async (page) => {
   await page.waitForTimeout(300);
   const after = await value();
   check('field: Enter picks the active option', after.length === 1 && (isJoomla || after[0] === pageId), `${first} -> ${JSON.stringify(after)}`);
-  check('field: the pick shows as a removable label', (await page.locator('#popups-picker-e2e .uk-label button').count()) === 1);
+  check('field: the pick shows as a removable label', (await page.locator('#popups-picker-e2e [data-popups-picker="remove"]').count()) === 1);
 
   await input.press('Escape');
   check('field: Escape closes the list', (await input.getAttribute('aria-expanded')) === 'false');
   await input.press('Backspace');
   await page.waitForTimeout(100);
   check('field: Backspace on an empty search removes the last pick', (await value()).length === 0);
+
+  // --- removing many: select then remove, clear all ---------------------------------------------
+  const pickFromDefaultList = async (count) => {
+    await input.fill('');
+    for (let i = 0; i < count; i++) {
+      await input.blur();
+      await input.focus(); // opens the list and asks for the default choices
+      await page.waitForTimeout(800);
+      await input.press('Enter');
+    }
+    await page.waitForTimeout(300);
+  };
+  const toggles = page.locator('#popups-picker-e2e .uk-label button[aria-pressed]');
+  await pickFromDefaultList(3);
+  check('remove many: three picks', (await value()).length === 3, JSON.stringify(await value()));
+  const kept = (await value())[2];
+  await toggles.nth(0).click();
+  await toggles.nth(1).click();
+  check('remove many: clicked picks are marked (aria-pressed)', (await toggles.nth(0).getAttribute('aria-pressed')) === 'true' && (await toggles.nth(1).getAttribute('aria-pressed')) === 'true');
+  const removeSelected = page.locator('#popups-picker-e2e [data-popups-picker="remove-selected"]');
+  check('remove many: "Remove selected" shows the count', ((await removeSelected.textContent()) ?? '').includes('(2)'), await removeSelected.textContent());
+  await removeSelected.click();
+  check('remove many: "Remove selected" removes only the marked picks', JSON.stringify(await value()) === JSON.stringify([kept]), JSON.stringify(await value()));
+  await pickFromDefaultList(2);
+  check('remove many: picks again before clearing', (await value()).length === 3);
+  // playwright-cli takes over native dialogs (and ends run-code), so confirm() is replaced here:
+  // it records the question and answers what the check needs.
+  const clearAll = async (answer) => {
+    await page.evaluate((a) => {
+      window.popupsConfirmAsked = null;
+      window.confirm = (message) => ((window.popupsConfirmAsked = message), a);
+    }, answer);
+    await page.locator('#popups-picker-e2e [data-popups-picker="clear-all"]').click();
+    await page.waitForTimeout(200);
+    return page.evaluate(() => window.popupsConfirmAsked);
+  };
+  const asked = await clearAll(false);
+  check('remove many: "Clear all" asks first, and cancelling keeps the picks', !!asked && (await value()).length === 3, asked);
+  await clearAll(true);
+  check('remove many: "Clear all" (after confirming) removes every pick', (await value()).length === 0);
 
   await page.evaluate(() => document.getElementById('popups-picker-e2e')?.remove());
   return results;

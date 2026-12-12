@@ -129,5 +129,9 @@
     "Remove": "Entfernen",
     "Type to search": "Zum Suchen tippen",
     "Loading…": "Wird geladen…",
-    "No matches": "Keine Treffer"
+    "No matches": "Keine Treffer",
+    "Remove all picked items?": "Alle ausgewählten Einträge entfernen?",
+    "Remove selected": "Markierte entfernen",
+    "Clear all": "Alle entfernen",
+    "Select to remove": "Zum Entfernen markieren"
 }

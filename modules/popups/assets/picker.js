@@ -13,6 +13,9 @@
  *
  * Keyboard: type to search, Up/Down to move, Enter to pick, Escape to close, Backspace on an
  * empty search removes the last pick. ARIA: combobox + listbox pattern.
+ *
+ * Removing many: click picks to mark them (toggle buttons), then "Remove selected"; or "Clear
+ * all" (asks first).
  */
 
 const registry = window.$fields;
@@ -27,7 +30,8 @@ if (!registry || !http || !registry.FieldText?.extends) {
         extends: registry.FieldText.extends,
         // Names avoid the base field API (label, value, options, attributes, …).
         // `shown` = the search the listed options answer; Enter waits until it matches what was typed.
-        data: () => ({ query: '', shown: null, found: [], labels: {}, open: false, active: 0, busy: false, error: '', seq: 0, timer: 0 }),
+        // `marked` = picks selected for "Remove selected".
+        data: () => ({ query: '', shown: null, found: [], labels: {}, open: false, active: 0, busy: false, error: '', seq: 0, timer: 0, marked: [] }),
         computed: {
             picked() {
                 const value = this.value;
@@ -35,6 +39,9 @@ if (!registry || !http || !registry.FieldText?.extends) {
             },
             choices() {
                 return this.found.filter((option) => !this.picked.includes(option.value));
+            },
+            selected() {
+                return this.marked.filter((value) => this.picked.includes(value));
             },
             disabled() {
                 return Boolean(this.attributes?.disabled);
@@ -99,6 +106,20 @@ if (!registry || !http || !registry.FieldText?.extends) {
             remove(value) {
                 this.value = this.picked.filter((item) => item !== value);
             },
+            toggle(value) {
+                this.marked = this.marked.includes(value) ? this.marked.filter((item) => item !== value) : [...this.selected, value];
+            },
+            removeSelected() {
+                const selected = this.selected;
+                this.value = this.picked.filter((item) => !selected.includes(item));
+                this.marked = [];
+            },
+            clearAll() {
+                if (window.confirm(this.$t('Remove all picked items?'))) {
+                    this.value = [];
+                    this.marked = [];
+                }
+            },
             move(step) {
                 const count = this.choices.length;
                 if (count) {
@@ -130,14 +151,23 @@ if (!registry || !http || !registry.FieldText?.extends) {
         render(h) {
             const chips = this.picked.map((value) => {
                 const text = this.labels[value] ?? value;
-                return h('span', { key: value, staticClass: 'uk-label uk-label-default uk-margin-xsmall-right uk-margin-xsmall-bottom', style: { textTransform: 'none' } }, [
-                    text,
+                const isMarked = this.selected.includes(value);
+                // Marked picks turn red: they go with "Remove selected".
+                return h('span', { key: value, staticClass: 'uk-label uk-margin-xsmall-right uk-margin-xsmall-bottom', class: isMarked ? 'uk-label-danger' : 'uk-label-default', style: { textTransform: 'none' } }, [
+                    this.disabled
+                        ? text
+                        : h('button', {
+                              staticClass: 'uk-button uk-button-link',
+                              style: { color: 'inherit', lineHeight: 'inherit', textTransform: 'none', fontSize: 'inherit' },
+                              attrs: { type: 'button', title: this.$t('Select to remove'), 'aria-pressed': String(isMarked) },
+                              on: { click: () => this.toggle(value) },
+                          }, text),
                     this.disabled
                         ? null
                         : h('button', {
                               staticClass: 'uk-button uk-button-link uk-margin-xsmall-left',
                               style: { color: 'inherit', lineHeight: 'inherit', textTransform: 'none' },
-                              attrs: { type: 'button', 'aria-label': `${this.$t('Remove')}: ${text}` },
+                              attrs: { type: 'button', 'aria-label': `${this.$t('Remove')}: ${text}`, 'data-popups-picker': 'remove' },
                               on: { click: () => this.remove(value) },
                           }, '×'),
                 ]);
@@ -205,7 +235,17 @@ if (!registry || !http || !registry.FieldText?.extends) {
                 ? h('div', { staticClass: 'uk-margin-xsmall-top uk-overflow-auto', style: { maxHeight: '200px', border: '1px solid rgba(0,0,0,.1)', padding: '4px 8px' } }, [body])
                 : null;
 
-            return h('div', { staticClass: 'popups-picker' }, [chips.length ? h('div', { staticClass: 'uk-margin-xsmall-bottom' }, chips) : null, input, list]);
+            const link = (text, onClick, extra = {}) =>
+                h('button', { staticClass: 'uk-button uk-button-link uk-text-small uk-margin-small-right', style: { textTransform: 'none' }, attrs: { type: 'button', ...extra }, on: { click: onClick } }, text);
+            const actions =
+                !this.disabled && this.picked.length > 1
+                    ? h('div', { staticClass: 'uk-margin-xsmall-bottom' }, [
+                          this.selected.length ? link(`${this.$t('Remove selected')} (${this.selected.length})`, this.removeSelected, { 'data-popups-picker': 'remove-selected' }) : null,
+                          link(this.$t('Clear all'), this.clearAll, { 'data-popups-picker': 'clear-all' }),
+                      ])
+                    : null;
+
+            return h('div', { staticClass: 'popups-picker' }, [chips.length ? h('div', { staticClass: 'uk-margin-xsmall-bottom' }, chips) : null, actions, input, list]);
         },
     };
 }

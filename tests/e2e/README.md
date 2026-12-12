@@ -54,7 +54,10 @@ the conversion was saved; no notification mail reached `/tmp/joomla-mail.eml` th
 the customizer and checks the route `popups/options` (search, unknown source, malformed input,
 **401 for a visitor without a session**, WordPress pages searched in the database) and the field
 `popups-picker`, mounted with YOOtheme's own Vue and field registry: typing lists matches, Enter
-before the answer picks nothing, arrows/Enter/Escape/Backspace, ARIA combobox attributes. On
+before the answer picks nothing, arrows/Enter/Escape/Backspace, ARIA combobox attributes, and
+removing many: mark picks (aria-pressed) then "Remove selected", "Clear all" (asks first;
+cancelling keeps the picks). playwright-cli takes over native dialogs, so the suite replaces
+`window.confirm`. On
 WordPress it needs the fixture page "Popups e2e Delay". On Joomla pass the customizer path with
 the template style id, e.g. `POPUPS_E2E_BASE=http://localhost:8090 POPUPS_E2E_URLS=<any {} file>
 POPUPS_E2E_CUSTOMIZER='/administrator/index.php?option=com_ajax&templateStyle=9&p=customizer&format=html'`.
@@ -62,7 +65,13 @@ A fresh browser gets Joomla's welcome Guided Tour, which sends the next admin pa
 dashboard once; the suite retries. Not covered: clicking through the builder tree to the Rules tab
 (checked by hand, 2026-12-12).
 
-Results on the Horizon demo stacks (YOOtheme Pro 5.0.58), 2026-12-12: WordPress 17/17, Joomla 14/14.
+Results on the Horizon demo stacks (YOOtheme Pro 5.0.58), 2026-12-12: WordPress 24/24, Joomla 21/21.
+
+Cost, measured 2026-12-12 on WordPress with 3,035 pages and 3,000 tags (generated, then deleted):
+one answer of the route takes 3.2 ms and ~0.25 MB for pages, 1.7 ms and ~0.15 MB for tags (it was
+18.6 ms and 7.9 MB before tags were searched in the database); the whole request seen by the
+browser, WordPress boot included, has a median of 11 ms. Requests are debounced (250 ms) and the
+script is 3.6 KB gzipped, loaded only in the customizer; nothing runs on the site.
 
 ## Country rule on real Cloudflare (manual, 2026-12-11)
 

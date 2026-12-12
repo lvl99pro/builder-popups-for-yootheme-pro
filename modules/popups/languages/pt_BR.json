@@ -129,5 +129,9 @@
     "Remove": "Remover",
     "Type to search": "Digite para buscar",
     "Loading…": "Carregando…",
-    "No matches": "Nenhum resultado"
+    "No matches": "Nenhum resultado",
+    "Remove all picked items?": "Remover todos os itens escolhidos?",
+    "Remove selected": "Remover selecionados",
+    "Clear all": "Remover todos",
+    "Select to remove": "Selecionar para remover"
 }

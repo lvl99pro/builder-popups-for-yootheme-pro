@@ -16,7 +16,8 @@ use YOOtheme\Http\Response;
  */
 final class BuilderOptions
 {
-    private const PAGE_LIMIT = 50;
+    /** Matches per list (and per taxonomy), as in OptionSearch. */
+    private const LIMIT = 50;
 
     /** GET popups/options. YOOtheme's route guard limits it to users who may edit the theme. */
     public static function search(Request $request, Response $response): Response
@@ -39,7 +40,7 @@ final class BuilderOptions
         return match ($source) {
             'pages' => self::pages($search, $picked),
             'types' => self::types(),
-            'terms' => self::terms(),
+            'terms' => self::terms($search, $picked),
             'languages' => self::languages(),
             'roles' => self::roles(),
             default => [],
@@ -60,7 +61,7 @@ final class BuilderOptions
             'post_type' => 'page',
             'post_status' => ['publish', 'private'],
             'orderby' => ['menu_order' => 'ASC', 'title' => 'ASC'],
-            'posts_per_page' => self::PAGE_LIMIT,
+            'posts_per_page' => self::LIMIT,
         ];
 
         $ids = array_values(array_filter(array_map('intval', $picked), static fn(int $id): bool => $id > 0));
@@ -96,8 +97,15 @@ final class BuilderOptions
         return $options;
     }
 
-    /** @return list<array{label: string, options: list<array{text: string, value: string}>}> one group per taxonomy */
-    private static function terms(): array
+    /**
+     * One group per public taxonomy. Searched in the database like pages (a site may have
+     * thousands of tags): the first matches by name or slug, plus the terms already picked.
+     *
+     * @param list<string> $picked
+     *
+     * @return list<array{label: string, options: list<array{text: string, value: string}>}>
+     */
+    private static function terms(string $search, array $picked): array
     {
         $groups = [];
 
@@ -105,16 +113,18 @@ final class BuilderOptions
             if ($name === 'post_format') {
                 continue;
             }
-            $terms = get_terms(['taxonomy' => $name, 'hide_empty' => false]);
+            $query = ['taxonomy' => $name, 'hide_empty' => false, 'orderby' => 'name'];
+            $terms = $picked === [] ? [] : get_terms($query + ['slug' => $picked]);
+            $found = get_terms($query + ['number' => self::LIMIT] + ($search === '' ? [] : ['search' => $search]));
             $options = [];
 
-            foreach (is_array($terms) ? $terms : [] as $term) {
+            foreach ([...(is_array($terms) ? $terms : []), ...(is_array($found) ? $found : [])] as $term) {
                 $depth = count(get_ancestors($term->term_id, $name, 'taxonomy'));
-                $options[] = ['text' => str_repeat('- ', $depth) . html_entity_decode($term->name), 'value' => $term->slug];
+                $options[$term->slug] = ['text' => str_repeat('- ', $depth) . html_entity_decode($term->name), 'value' => $term->slug];
             }
 
             if ($options !== []) {
-                $groups[] = ['label' => html_entity_decode((string) $taxonomy->label), 'options' => $options];
+                $groups[] = ['label' => html_entity_decode((string) $taxonomy->label), 'options' => array_values($options)];
             }
         }
 

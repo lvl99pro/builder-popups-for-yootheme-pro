@@ -20,6 +20,9 @@ use YOOtheme\Http\Response;
  */
 final class BuilderOptions
 {
+    /** Matches per list, as in OptionSearch. */
+    private const LIMIT = 50;
+
     /** Core components with no pages of their own on the site. */
     private const ADMIN_ONLY = [
         'actionlogs', 'admin', 'ajax', 'associations', 'banners', 'cache', 'categories', 'checkin',
@@ -39,14 +42,18 @@ final class BuilderOptions
         ));
     }
 
-    /** @return list<array<string, mixed>> */
-    public static function source(string $source): array
+    /**
+     * @param list<string> $picked
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function source(string $source, string $search = '', array $picked = []): array
     {
         $db = Factory::getContainer()->get(DatabaseInterface::class);
 
         return match ($source) {
             'types' => self::types($db),
-            'terms' => self::terms($db),
+            'terms' => self::terms($db, $search, $picked),
             'languages' => self::languages($db),
             'roles' => self::roles($db),
             default => [],
@@ -82,36 +89,59 @@ final class BuilderOptions
         return $options;
     }
 
-    /** @return list<array{label: string, options: list<array{text: string, value: string}>}> categories, then tags */
-    private static function terms(DatabaseInterface $db): array
+    /**
+     * Categories and tags, searched in the database (by title or alias, at most LIMIT each) plus
+     * the ones already picked, so a site with thousands of tags stays fast.
+     *
+     * @param list<string> $picked
+     *
+     * @return list<array{label: string, options: list<array{text: string, value: string}>}>
+     */
+    private static function terms(DatabaseInterface $db, string $search, array $picked): array
     {
-        $extension = 'com_content';
         $published = 1;
-        $categories = $db->createQuery()
-            ->select($db->quoteName(['title', 'alias', 'level']))
-            ->from($db->quoteName('#__categories'))
-            ->where($db->quoteName('extension') . ' = :extension')
-            ->where($db->quoteName('published') . ' = :published')
-            ->bind(':extension', $extension)
-            ->bind(':published', $published, ParameterType::INTEGER)
-            ->order($db->quoteName('lft') . ' ASC');
-        $tags = $db->createQuery()
-            ->select($db->quoteName(['title', 'alias', 'level']))
-            ->from($db->quoteName('#__tags'))
-            ->where($db->quoteName('published') . ' = :published')
-            ->where($db->quoteName('level') . ' > 0')
-            ->bind(':published', $published, ParameterType::INTEGER)
-            ->order($db->quoteName('lft') . ' ASC');
+        $extension = 'com_content';
+        $like = '%' . addcslashes($search, '%_\\') . '%';
+        $tables = [
+            Text::_('JCATEGORIES') => ['#__categories', true],
+            Text::_('JTAG') => ['#__tags', false],
+        ];
 
         $groups = [];
-        foreach ([Text::_('JCATEGORIES') => $categories, Text::_('JTAG') => $tags] as $label => $query) {
+        foreach ($tables as $label => [$table, $isCategory]) {
+            $query = static function () use ($db, $table, $isCategory, &$published, &$extension) {
+                $query = $db->createQuery()
+                    ->select($db->quoteName(['title', 'alias', 'level']))
+                    ->from($db->quoteName($table))
+                    ->where($db->quoteName('published') . ' = :published')
+                    ->bind(':published', $published, ParameterType::INTEGER)
+                    ->order($db->quoteName('lft') . ' ASC');
+
+                return $isCategory
+                    ? $query->where($db->quoteName('extension') . ' = :extension')->bind(':extension', $extension)
+                    : $query->where($db->quoteName('level') . ' > 0');
+            };
+
+            $rows = [];
+            if ($picked !== []) {
+                $rows = $db->setQuery($query()->whereIn($db->quoteName('alias'), $picked, ParameterType::STRING))->loadObjectList();
+            }
+            $found = $query();
+            if ($search !== '') {
+                $found->where('(' . $db->quoteName('title') . ' LIKE :search OR ' . $db->quoteName('alias') . ' LIKE :search2)')
+                    ->bind(':search', $like)
+                    ->bind(':search2', $like);
+            }
+            $rows = [...$rows, ...$db->setQuery($found, 0, self::LIMIT)->loadObjectList()];
+
             $options = [];
-            foreach ($db->setQuery($query)->loadObjectList() as $row) {
+            foreach ($rows as $row) {
+                $alias = strtolower((string) ($row->alias ?? ''));
                 $depth = max(0, (int) ($row->level ?? 1) - 1);
-                $options[] = ['text' => str_repeat('- ', $depth) . (string) ($row->title ?? ''), 'value' => strtolower((string) ($row->alias ?? ''))];
+                $options[$alias] = ['text' => str_repeat('- ', $depth) . (string) ($row->title ?? ''), 'value' => $alias];
             }
             if ($options !== []) {
-                $groups[] = ['label' => (string) $label, 'options' => $options];
+                $groups[] = ['label' => (string) $label, 'options' => array_values($options)];
             }
         }
 

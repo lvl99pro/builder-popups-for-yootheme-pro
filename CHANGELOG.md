@@ -10,8 +10,10 @@ All notable changes to this project are documented here. Versions follow [Semant
   tags", "Languages" and "Roles" (Joomla: "User groups") are now searchable lists of what the site
   has — type a few letters and pick, instead of typing slugs. The choices are loaded while you
   type, so a page, category or language created after the customizer opened shows up without a
-  reload; pages are searched in the database, so sites with thousands of pages stay fast. Keyboard:
-  arrows, Enter, Escape, Backspace removes the last pick. WordPress also gets **"Show on pages" /
+  reload; pages, categories and tags are searched in the database, so sites with thousands of them
+  stay fast. Keyboard: arrows, Enter, Escape, Backspace removes the last pick. To remove many at
+  once, click picks to mark them (they turn red) and press **Remove selected**, or **Clear all**
+  (asks first). WordPress also gets **"Show on pages" /
   "Hide on pages"**: a picked page or a "Show on URLs" pattern is enough, and both hide lists
   always win. "Show on URLs" stays for whole sections (`/blog/*`).
   **Upgrading:** text typed in older versions keeps working. It shows in a "(typed)" field under

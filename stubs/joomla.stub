@@ -22,6 +22,7 @@ namespace Joomla\Database {
     final class ParameterType
     {
         public const INTEGER = 'int';
+        public const STRING = 'string';
     }
 
     interface QueryInterface
@@ -33,8 +34,8 @@ namespace Joomla\Database {
         public function from(string $table, ?string $alias = null): static;
         public function join(string $type, string $table, ?string $condition = null): static;
         public function where(string $condition): static;
-        /** @param list<int> $values */
-        public function whereIn(string $key, array $values): static;
+        /** @param list<int|string> $values */
+        public function whereIn(string $key, array $values, string $dataType = 'int'): static;
         public function order(string $columns): static;
         public function bind(string $key, mixed &$value, string $dataType = 'string'): static;
     }
