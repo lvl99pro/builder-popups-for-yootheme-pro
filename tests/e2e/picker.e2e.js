@@ -141,6 +141,45 @@ async (page) => {
   await page.waitForTimeout(100);
   check('field: Backspace on an empty search removes the last pick', (await value()).length === 0);
 
+  // --- cache: same search or names already seen = no new request --------------------------------
+  let routeRequests = 0;
+  page.on('request', (r) => {
+    if (/popups(%2F|\/)options/.test(r.url())) {
+      routeRequests++;
+    }
+  });
+  await input.fill(term);
+  await page.waitForTimeout(800);
+  const before = routeRequests;
+  await input.fill('');
+  await page.waitForTimeout(600);
+  await input.fill(term);
+  await page.waitForTimeout(800);
+  check('cache: repeating a search asks the server nothing', routeRequests === before, `${routeRequests - before} new request(s)`);
+  const seen = await page.evaluate(() => [...document.querySelectorAll('#popups-picker-e2e [role="option"]')].map((o) => o.textContent));
+  const firstValue = await page.evaluate(async (src) => (await window.yootheme.http('popups/options').query({ source: src, search: '', picked: '[]' }).get().json())[0]?.value, source);
+  // A field opened later with a pick whose name the cache already has.
+  const beforeSecond = routeRequests;
+  await page.evaluate(({ src, value }) => {
+    const host = document.body.appendChild(document.createElement('div'));
+    host.id = 'popups-picker-e2e-2';
+    const mount = host.appendChild(document.createElement('div'));
+    new window.Vue({
+      el: mount,
+      provide: { Fields: { evaluate: () => true } },
+      data: () => ({ values: { value: [value] } }),
+      render(h) {
+        return h(window.$fields.FieldPopupsPicker, { props: { field: { name: 'value', label: 'E2E 2', source: src }, values: this.values } });
+      },
+    });
+  }, { src: source, value: firstValue });
+  await page.waitForTimeout(600);
+  const secondLabel = await page.evaluate(() => document.querySelector('#popups-picker-e2e-2 .uk-label button[aria-pressed]')?.textContent ?? '');
+  check('cache: a field opened later shows names already seen without asking', routeRequests === beforeSecond && secondLabel !== '' && secondLabel !== firstValue, `${routeRequests - beforeSecond} request(s), label "${secondLabel}" (${seen.length} seen)`);
+  await page.evaluate(() => document.getElementById('popups-picker-e2e-2')?.remove());
+  await input.fill('');
+  await input.press('Escape');
+
   // --- removing many: select then remove, clear all ---------------------------------------------
   const pickFromDefaultList = async (count) => {
     await input.fill('');

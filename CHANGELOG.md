@@ -13,7 +13,10 @@ All notable changes to this project are documented here. Versions follow [Semant
   reload; pages, categories and tags are searched in the database, so sites with thousands of them
   stay fast. Keyboard: arrows, Enter, Escape, Backspace removes the last pick. To remove many at
   once, click picks to mark them (they turn red) and press **Remove selected**, or **Clear all**
-  (asks first). WordPress also gets **"Show on pages" /
+  (asks first).
+  Nothing is loaded up front: each search is asked when you use the field and then kept for 5
+  minutes, shared by all the rule fields, so repeating a search or reopening the Rules tab asks the
+  server only for what it has not seen recently (reload the customizer to drop it). WordPress also gets **"Show on pages" /
   "Hide on pages"**: a picked page or a "Show on URLs" pattern is enough, and both hide lists
   always win. "Show on URLs" stays for whole sections (`/blog/*`).
   **Upgrading:** text typed in older versions keeps working. It shows in a "(typed)" field under

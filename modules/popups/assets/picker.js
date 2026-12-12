@@ -16,12 +16,81 @@
  *
  * Removing many: click picks to mark them (toggle buttons), then "Remove selected"; or "Clear
  * all" (asks first).
+ *
+ * Cache: nothing is loaded up front; each search is asked when the field is used, then kept for
+ * CACHE_MS and shared by every picker field of the customizer (same list + same text = no new
+ * request; identical requests in flight are shared). Item names are kept the same way, so opening
+ * the Rules tab asks only for the names of picks not seen recently. A reload of the customizer
+ * clears it. Trade-off: an item created during those minutes may be missing from a search
+ * already made; a different search text, or the reload, shows it.
  */
 
 const registry = window.$fields;
 const { http } = window.yootheme ?? {};
 
 const DEBOUNCE_MS = 250;
+const CACHE_MS = 5 * 60 * 1000;
+const MAX_SEARCHES = 200;
+const MAX_NAMES = 5000;
+
+/** `${source}\u0000${search}` -> {at, promise of the options}. */
+const searches = new Map();
+/** `${source}\u0000${value}` -> {at, text}. */
+const names = new Map();
+
+const fresh = (entry) => entry && Date.now() - entry.at < CACHE_MS;
+const nameText = (option) => (option.group ? `${option.text} · ${option.group}` : option.text);
+
+/** Keeps a bounded Map: drops the oldest entries (insertion order). */
+function bound(map, max) {
+    while (map.size > max) {
+        map.delete(map.keys().next().value);
+    }
+}
+
+async function ask(source, search, picked = []) {
+    const options = await http('popups/options').query({ source, search, picked: JSON.stringify(picked) }).get().json();
+    const list = Array.isArray(options) ? options : [];
+    for (const option of list) {
+        names.delete(`${source}\u0000${option.value}`);
+        names.set(`${source}\u0000${option.value}`, { at: Date.now(), text: nameText(option) });
+    }
+    bound(names, MAX_NAMES);
+    return list;
+}
+
+/** The options for a search, from the cache when asked less than CACHE_MS ago. */
+function searchOptions(source, search) {
+    const key = `${source}\u0000${search}`;
+    const hit = searches.get(key);
+    if (fresh(hit)) {
+        return hit.promise;
+    }
+    const promise = ask(source, search).catch((error) => {
+        searches.delete(key); // never keep a failure
+        throw error;
+    });
+    searches.delete(key);
+    searches.set(key, { at: Date.now(), promise });
+    bound(searches, MAX_SEARCHES);
+    return promise;
+}
+
+/** Names of picked values; asks the server only for the ones not seen recently. */
+async function pickedNames(source, values) {
+    const missing = values.filter((value) => !fresh(names.get(`${source}\u0000${value}`)));
+    if (missing.length) {
+        await ask(source, '', missing);
+    }
+    const found = {};
+    for (const value of values) {
+        const entry = names.get(`${source}\u0000${value}`);
+        if (entry) {
+            found[value] = entry.text;
+        }
+    }
+    return found;
+}
 
 if (!registry || !http || !registry.FieldText?.extends) {
     console.warn('[popups] YOOtheme customizer API not found; the Popup rule pick lists are not available.');
@@ -57,7 +126,10 @@ if (!registry || !http || !registry.FieldText?.extends) {
         },
         created() {
             if (this.picked.length) {
-                this.fetch('');
+                pickedNames(this.field.source ?? '', this.picked).then(
+                    (found) => Object.entries(found).forEach(([value, text]) => this.$set(this.labels, value, text)),
+                    () => {}, // the picks still show their stored values
+                );
             }
         },
         beforeDestroy() {
@@ -69,16 +141,12 @@ if (!registry || !http || !registry.FieldText?.extends) {
                 this.busy = true;
                 this.error = '';
                 try {
-                    const options = await http('popups/options')
-                        .query({ source: this.field.source ?? '', search, picked: JSON.stringify(this.picked) })
-                        .get()
-                        .json();
+                    const list = await searchOptions(this.field.source ?? '', search);
                     if (seq !== this.seq) {
                         return;
                     }
-                    const list = Array.isArray(options) ? options : [];
                     for (const option of list) {
-                        this.$set(this.labels, option.value, option.group ? `${option.text} · ${option.group}` : option.text);
+                        this.$set(this.labels, option.value, nameText(option));
                     }
                     this.found = list;
                     this.shown = search;
