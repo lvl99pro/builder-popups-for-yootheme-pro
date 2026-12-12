@@ -16,11 +16,13 @@ final class Page
      *                               `category`, `featured`, or the component without `com_`
      * @param list<string> $terms    lower-case category / tag slugs (Joomla: aliases and ids)
      * @param string|null  $language lower-case, `_`-separated (`pt_br`, `en`)
+     * @param int|null     $id       WordPress: the post or page being shown (single views only)
      */
     public function __construct(
         public readonly ?string $type = null,
         public readonly array $terms = [],
         public readonly ?string $language = null,
+        public readonly ?int $id = null,
     ) {}
 
     private static ?self $current = null;
@@ -59,9 +61,11 @@ final class Page
         $object = get_queried_object();
         $type = null;
         $terms = [];
+        $id = null;
 
         if ($object instanceof \WP_Post && is_singular()) {
             $type = $object->post_type;
+            $id = $object->ID;
             $found = wp_get_post_terms($object->ID, get_object_taxonomies($object->post_type), ['fields' => 'slugs']);
             $terms = is_array($found) ? $found : [];
         } elseif ($object instanceof \WP_Term) {
@@ -75,7 +79,7 @@ final class Page
             default => get_locale(),
         };
 
-        return new self($type, self::lower($terms), self::normaliseLanguage($language));
+        return new self($type, self::lower($terms), self::normaliseLanguage($language), $id);
     }
 
     private static function joomla(): self

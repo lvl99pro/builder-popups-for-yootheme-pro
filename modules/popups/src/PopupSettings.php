@@ -66,6 +66,10 @@ final class PopupSettings
         public readonly array $menuShow = [],
         /** @var list<int> */
         public readonly array $menuHide = [],
+        /** @var list<int> WordPress posts/pages picked in "Show on pages"; with "Show on URLs" either one is enough */
+        public readonly array $pagesShow = [],
+        /** @var list<int> */
+        public readonly array $pagesHide = [],
         /** Modal popups only: higher opens first when several want to open (browser queue). */
         public readonly int $priority = 0,
         /** Modal popups only: do not open when another modal popup already opened on this page view. */
@@ -146,17 +150,20 @@ final class PopupSettings
             analytics: self::bool($props['analytics'] ?? false),
             countriesShow: self::countries($props['countries_show'] ?? ''),
             countriesHide: self::countries($props['countries_hide'] ?? ''),
-            roles: self::roles($props['roles'] ?? ''),
+            roles: self::roles(self::picked($props['roles_list'] ?? null, $props['roles'] ?? '')),
             menuShow: self::ids($props['menu_show'] ?? ''),
             menuHide: self::ids($props['menu_hide'] ?? ''),
+            pagesShow: self::ids($props['pages_show'] ?? ''),
+            pagesHide: self::ids($props['pages_hide'] ?? ''),
             // Not part of the key: changing them must not reset the frequency caps.
             priority: is_numeric($props['priority'] ?? null) ? self::clamp($props['priority'], -self::MAX_PRIORITY, self::MAX_PRIORITY) : 0,
             skipIfShown: self::bool($props['skip_if_shown'] ?? false),
-            typesShow: self::slugs($props['types_show'] ?? ''),
-            typesHide: self::slugs($props['types_hide'] ?? ''),
-            termsShow: self::slugs($props['terms_show'] ?? ''),
-            termsHide: self::slugs($props['terms_hide'] ?? ''),
-            languages: self::languages($props['languages'] ?? ''),
+            // Since 0.5 these are pick lists (`*_list`); text typed in older versions still counts.
+            typesShow: self::slugs(self::picked($props['types_show_list'] ?? null, $props['types_show'] ?? '')),
+            typesHide: self::slugs(self::picked($props['types_hide_list'] ?? null, $props['types_hide'] ?? '')),
+            termsShow: self::slugs(self::picked($props['terms_show_list'] ?? null, $props['terms_show'] ?? '')),
+            termsHide: self::slugs(self::picked($props['terms_hide_list'] ?? null, $props['terms_hide'] ?? '')),
+            languages: self::languages(self::picked($props['languages_list'] ?? null, $props['languages'] ?? '')),
             mobileSafe: self::bool($props['mobile_safe'] ?? false),
             abTest: self::abTest($props['ab_test'] ?? ''),
             abWeight: is_numeric($props['ab_weight'] ?? null) ? self::clamp($props['ab_weight'], 1, self::MAX_WEIGHT) : 1,
@@ -209,7 +216,24 @@ final class PopupSettings
             return false;
         }
 
-        return $this->urls->allows($path);
+        return $this->showsLocation($path, $page?->id);
+    }
+
+    /**
+     * Where: "Hide on pages" and "Hide on URLs" always win; then a page picked in "Show on pages"
+     * or a "Show on URLs" pattern is enough (either one); with neither, everywhere.
+     */
+    private function showsLocation(string $path, ?int $pageId): bool
+    {
+        if (($pageId !== null && in_array($pageId, $this->pagesHide, true)) || $this->urls->hides($path)) {
+            return false;
+        }
+
+        if ($this->pagesShow === []) {
+            return !$this->urls->hasShow() || $this->urls->shows($path);
+        }
+
+        return ($pageId !== null && in_array($pageId, $this->pagesShow, true)) || $this->urls->shows($path);
     }
 
     private function showsContent(Page $page): bool
@@ -422,6 +446,17 @@ final class PopupSettings
         $int = is_numeric($value) ? (int) $value : $min;
 
         return max($min, min($max, $int));
+    }
+
+    /**
+     * A pick list (["post", "product"]) plus the text typed before 0.5 ("page, news") as one
+     * new-line separated string, for the parsers above.
+     */
+    private static function picked(mixed $list, mixed $typed): string
+    {
+        $items = is_array($list) ? array_map(self::text(...), array_values($list)) : [];
+
+        return trim(implode("\n", [...$items, self::text($typed)]));
     }
 
     private static function text(mixed $value): string

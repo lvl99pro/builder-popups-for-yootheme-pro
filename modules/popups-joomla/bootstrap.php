@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Popups\Joomla;
 
 use YOOtheme\Builder;
+use YOOtheme\Builder\BuilderConfig;
 use YOOtheme\Config;
 
 // Only on Joomla: the WordPress package never ships this module, but guard anyway.
@@ -13,6 +14,11 @@ if (!class_exists(\Joomla\CMS\Factory::class)) {
 }
 
 return [
+    'events' => [
+        // Choices for the Popup element's pick lists, only built for the customizer.
+        BuilderConfig::class => [BuilderOptions::class => 'handle'],
+    ],
+
     'actions' => [
         // Before the head is compiled, so the popup assets still reach it.
         'onBeforeRender' => [RenderSitePopups::class => '@render'],

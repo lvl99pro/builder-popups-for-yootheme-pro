@@ -280,3 +280,45 @@ it('defaults the 0.3 settings to off, and keeps Google-safe mode for modal layou
         ->and(PopupSettings::fromProps(['mobile_safe' => true, 'layout' => 'fullscreen'])->toConfig()['mobileSafe'])->toBeTrue()
         ->and(PopupSettings::fromProps(['mobile_safe' => true, 'layout' => 'bar-bottom'])->toConfig()['mobileSafe'])->toBeFalse();
 });
+
+it('reads the 0.5 pick lists together with text typed in older versions', function () {
+    $post = new Popups\Page('post', ['news'], 'pt_br', 12);
+    $at = static fn(array $props, ?Popups\Page $page = null): bool => PopupSettings::fromProps($props)->renderableAt('/x', 0, page: $page ?? $post);
+
+    expect($at(['types_show_list' => ['page', 'post']]))->toBeTrue()
+        ->and($at(['types_show_list' => ['page']]))->toBeFalse()
+        // The list and the old text add up.
+        ->and($at(['types_show_list' => ['page'], 'types_show' => 'post']))->toBeTrue()
+        ->and($at(['types_hide_list' => ['post']]))->toBeFalse()
+        ->and($at(['terms_show_list' => ['news']]))->toBeTrue()
+        ->and($at(['terms_hide_list' => ['sale'], 'terms_hide' => 'news']))->toBeFalse()
+        ->and($at(['languages_list' => ['pt_BR']]))->toBeTrue()
+        ->and($at(['languages_list' => ['en_US']]))->toBeFalse()
+        // An empty list (the picker's default) is no rule.
+        ->and($at(['types_show_list' => [], 'terms_show_list' => [], 'languages_list' => []]))->toBeTrue();
+
+    $members = ['audience' => 'members'];
+    expect(PopupSettings::fromProps($members + ['roles_list' => ['editor', '8']])->renderableAt('/', 0, true, ['8']))->toBeTrue()
+        ->and(PopupSettings::fromProps($members + ['roles_list' => ['editor'], 'roles' => 'Super Users'])->renderableAt('/', 0, true, ['Super Users']))->toBeTrue()
+        ->and(PopupSettings::fromProps($members + ['roles_list' => ['editor']])->renderableAt('/', 0, true, ['author']))->toBeFalse();
+});
+
+it('shows on the pages picked or on matching URLs, and lets either hide list win', function () {
+    $at = static fn(array $props, string $path, ?int $id): bool => PopupSettings::fromProps($props)->renderableAt($path, 0, page: new Popups\Page('page', [], null, $id));
+
+    expect($at(['pages_show' => ['12', '15']], '/about/', 12))->toBeTrue()
+        ->and($at(['pages_show' => ['12']], '/contact/', 13))->toBeFalse()
+        // A page or a URL pattern: either one is enough.
+        ->and($at(['pages_show' => ['12'], 'show_on' => '/blog/*'], '/blog/hello/', 40))->toBeTrue()
+        ->and($at(['pages_show' => ['12'], 'show_on' => '/blog/*'], '/shop/', 41))->toBeFalse()
+        // Hide lists win over both.
+        ->and($at(['pages_show' => ['12'], 'hide_on' => '/about*'], '/about/', 12))->toBeFalse()
+        ->and($at(['show_on' => '/about*', 'pages_hide' => ['12']], '/about/', 12))->toBeFalse()
+        ->and($at(['pages_hide' => ['12']], '/other/', 13))->toBeTrue()
+        // No page id (archive, search): only the URL patterns can match.
+        ->and($at(['pages_show' => ['12']], '/category/news/', null))->toBeFalse()
+        ->and($at(['pages_show' => ['12'], 'show_on' => '/category/*'], '/category/news/', null))->toBeTrue()
+        // Without page rules nothing changes.
+        ->and($at(['show_on' => '/about*'], '/about/', 12))->toBeTrue()
+        ->and($at([], '/anything/', null))->toBeTrue();
+});

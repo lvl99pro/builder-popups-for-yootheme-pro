@@ -33,19 +33,31 @@ final class UrlRules
     /** Empty "show on" means everywhere; "hide on" always wins. */
     public function allows(string $path): bool
     {
-        $path = self::normalise($path);
+        return !$this->hides($path) && ($this->show === [] || $this->shows($path));
+    }
 
-        foreach ($this->hide as $pattern) {
-            if (self::matches($pattern, $path)) {
-                return false;
-            }
-        }
+    /** Whether there is at least one "show on" pattern. */
+    public function hasShow(): bool
+    {
+        return $this->show !== [];
+    }
 
-        if ($this->show === []) {
-            return true;
-        }
+    /** A "hide on" pattern matches the path. */
+    public function hides(string $path): bool
+    {
+        return $this->matchesAny($this->hide, self::normalise($path));
+    }
 
-        foreach ($this->show as $pattern) {
+    /** A "show on" pattern matches the path (false when there is none). */
+    public function shows(string $path): bool
+    {
+        return $this->matchesAny($this->show, self::normalise($path));
+    }
+
+    /** @param list<string> $patterns */
+    private function matchesAny(array $patterns, string $path): bool
+    {
+        foreach ($patterns as $pattern) {
             if (self::matches($pattern, $path)) {
                 return true;
             }

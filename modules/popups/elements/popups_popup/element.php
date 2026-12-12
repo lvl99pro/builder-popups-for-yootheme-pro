@@ -25,6 +25,21 @@ $menuItems = [
     'attrs' => ['multiple' => true, 'class' => 'uk-height-small'],
 ];
 
+// Pick lists (0.5): multi-selects fed by `yootheme.builder.popups`, which the CMS adapter fills in
+// the customizer (BuilderOptions). The value is a list; the text fields of older versions keep
+// working and stay visible only while they hold something.
+$pick = static fn(string $list): array => [
+    'type' => 'select',
+    'default' => [],
+    'options' => [['evaluate' => "(yootheme.builder.popups || {}).{$list} || []"]],
+    'attrs' => ['multiple' => true, 'class' => 'uk-height-small'],
+];
+$typed = static fn(string $field): array => [
+    'description' => 'Typed in an older version, still applied together with the list above. Clear it to use only the list.',
+    // YOOtheme's `show` expressions see the props by name: an empty value hides the field.
+    'show' => $field,
+];
+
 // Same container flags as the core Sublayout element (`fragment`): the popup's content is a
 // nested builder layout (rows, columns, any element).
 return [
@@ -206,11 +221,21 @@ return [
             'description' => 'On phones, a popup that opens by itself shows as a bar at the bottom instead of covering the page. Google may rank pages lower when a popup covers the content right after the visitor arrives. Opened by a click or a link, the popup keeps its layout.',
             'enable' => "layout == 'modal' || layout == 'fullscreen'",
         ],
+        ...(!$isJoomla ? [
+            'pages_show' => [
+                'label' => 'Show on pages',
+                'description' => 'Optional. Only on these pages; Ctrl/Cmd-click to pick several. Together with "Show on URLs", either one is enough.',
+            ] + $pick('pages'),
+            'pages_hide' => [
+                'label' => 'Hide on pages',
+                'description' => 'Optional. Wins over every "Show" rule.',
+            ] + $pick('pages'),
+        ] : []),
         'show_on' => [
             'label' => 'Show on URLs',
             'type' => 'textarea',
             'attrs' => ['rows' => 4, 'placeholder' => "/blog/*\n/pricing"],
-            'description' => 'One path per line, <code>*</code> matches anything. Empty = every page where this popup is placed (on the Site-wide popups page: the whole site).',
+            'description' => 'One path per line, <code>*</code> matches anything (e.g. a whole section like <code>/blog/*</code>). Empty = every page where this popup is placed (on the Site-wide popups page: the whole site).',
         ],
         'hide_on' => [
             'label' => 'Hide on URLs',
@@ -251,35 +276,37 @@ return [
                 'description' => 'Optional. Wins over "Show on menu items".',
             ] + $menuItems,
         ] : []),
-        'types_show' => [
+        'types_show_list' => [
             'label' => 'Show on content types',
-            'attrs' => ['placeholder' => $isJoomla ? 'article, category' : 'post, product'],
             'description' => $isJoomla
-                ? 'Optional. <code>article</code>, <code>category</code>, <code>featured</code> (Joomla content views) or another component without <code>com_</code>, e.g. <code>contact</code>. Comma-separated.'
-                : 'Optional. Post types, e.g. <code>post</code>, <code>page</code>, <code>product</code>, on their single pages. Comma-separated.',
-        ],
-        'types_hide' => [
+                ? 'Optional. Articles, category pages, featured articles or the pages of another component; Ctrl/Cmd-click to pick several.'
+                : 'Optional. On the single pages of these content types; Ctrl/Cmd-click to pick several.',
+        ] + $pick('types'),
+        'types_show' => ['label' => 'Show on content types (typed)'] + $typed('types_show'),
+        'types_hide_list' => [
             'label' => 'Hide on content types',
             'description' => 'Optional. Wins over "Show on content types".',
-        ],
-        'terms_show' => [
+        ] + $pick('types'),
+        'types_hide' => ['label' => 'Hide on content types (typed)'] + $typed('types_hide'),
+        'terms_show_list' => [
             'label' => 'Show for categories and tags',
-            'attrs' => ['placeholder' => 'news, black-friday'],
             'description' => $isJoomla
-                ? 'Optional. Category or tag aliases or ids of the article, or the category page itself. Comma-separated.'
-                : 'Optional. Category, tag or any taxonomy term slugs of the post, or the term archive itself. Comma-separated.',
-        ],
-        'terms_hide' => [
+                ? 'Optional. Articles in these categories or with these tags, and the category pages themselves; Ctrl/Cmd-click to pick several.'
+                : 'Optional. Posts in these categories or with these tags (any taxonomy), and their archive pages; Ctrl/Cmd-click to pick several.',
+        ] + $pick('terms'),
+        'terms_show' => ['label' => 'Show for categories and tags (typed)'] + $typed('terms_show'),
+        'terms_hide_list' => [
             'label' => 'Hide for categories and tags',
             'description' => 'Optional. Wins over "Show for categories and tags".',
-        ],
-        'languages' => [
+        ] + $pick('terms'),
+        'terms_hide' => ['label' => 'Hide for categories and tags (typed)'] + $typed('terms_hide'),
+        'languages_list' => [
             'label' => 'Languages',
-            'attrs' => ['placeholder' => 'en, pt_BR'],
             'description' => $isJoomla
-                ? 'Optional. Show only in these site languages: <code>pt</code> matches every Portuguese, <code>pt-BR</code> only Brazilian.'
-                : 'Optional. Show only in these languages (Polylang, WPML or the site language): <code>pt</code> matches every Portuguese, <code>pt_BR</code> only Brazilian.',
-        ],
+                ? 'Optional. Show only in these site languages; Ctrl/Cmd-click to pick several.'
+                : 'Optional. Show only in these languages (Polylang, WPML or the site language); Ctrl/Cmd-click to pick several.',
+        ] + $pick('languages'),
+        'languages' => ['label' => 'Languages (typed)'] + $typed('languages'),
         'sources_show' => [
             'label' => 'Show for traffic sources',
             'type' => 'textarea',
@@ -302,12 +329,19 @@ return [
             ],
             'description' => 'Decided on the server. Safe with page caches: they never serve cached pages to logged-in users.',
         ],
-        'roles' => [
-            'label' => 'Roles',
-            'attrs' => ['placeholder' => 'customer, editor'],
-            'description' => 'Optional, with "Only logged-in users". Comma-separated WordPress roles (e.g. <code>customer</code>) or Joomla user groups (name or id, e.g. <code>Registered</code>). Empty = any logged-in user.',
+        'roles_list' => [
+            'label' => $isJoomla
+                ? 'User groups'
+                : 'Roles',
+            'description' => 'Optional, with "Only logged-in users". Empty = any logged-in user. Ctrl/Cmd-click to pick several.',
             'enable' => "audience == 'members'",
-        ],
+        ] + $pick('roles'),
+        'roles' => [
+            'label' => $isJoomla
+                ? 'User groups (typed)'
+                : 'Roles (typed)',
+            'enable' => "audience == 'members'",
+        ] + $typed('roles'),
         'countries_show' => [
             'label' => 'Show in countries',
             'attrs' => ['placeholder' => 'BR, PT'],
@@ -373,7 +407,7 @@ return [
                 ],
                 [
                     'title' => 'Rules',
-                    'fields' => ['show_on', 'hide_on', ...($isJoomla ? ['menu_show', 'menu_hide'] : []), 'types_show', 'types_hide', 'terms_show', 'terms_hide', 'languages', 'sources_show', 'sources_hide', 'audience', 'roles', 'device_desktop', 'device_tablet', 'device_mobile', 'countries_show', 'countries_hide', 'start', 'end'],
+                    'fields' => [...($isJoomla ? ['menu_show', 'menu_hide'] : ['pages_show', 'pages_hide']), 'show_on', 'hide_on', 'types_show_list', 'types_show', 'types_hide_list', 'types_hide', 'terms_show_list', 'terms_show', 'terms_hide_list', 'terms_hide', 'languages_list', 'languages', 'sources_show', 'sources_hide', 'audience', 'roles_list', 'roles', 'device_desktop', 'device_tablet', 'device_mobile', 'countries_show', 'countries_hide', 'start', 'end'],
                 ],
                 [
                     'title' => 'Advanced',

@@ -110,6 +110,11 @@ namespace Joomla\CMS\Application {
 }
 
 namespace Joomla\CMS\Language {
+    abstract class Text
+    {
+        public static function _(string $string): string {}
+    }
+
     class Language
     {
         public function getTag(): string {}

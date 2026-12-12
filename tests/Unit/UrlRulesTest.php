@@ -43,3 +43,15 @@ it('takes the decoded path from a request URI', function () {
         ->and(UrlRules::pathFromRequestUri(''))->toBe('/')
         ->and(UrlRules::pathFromRequestUri('?p=1'))->toBe('/');
 });
+
+it('answers "hides" and "shows" separately', function () {
+    $rules = new UrlRules("/blog/*", "/blog/private*");
+
+    expect($rules->hasShow())->toBeTrue()
+        ->and($rules->shows('/blog/post/'))->toBeTrue()
+        ->and($rules->shows('/about/'))->toBeFalse()
+        ->and($rules->hides('/blog/private-post/'))->toBeTrue()
+        ->and($rules->hides('/blog/post/'))->toBeFalse()
+        ->and((new UrlRules('', '/x'))->hasShow())->toBeFalse()
+        ->and((new UrlRules('', ''))->shows('/anything/'))->toBeFalse();
+});

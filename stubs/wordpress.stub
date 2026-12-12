@@ -14,6 +14,23 @@ final class WP_Term
 {
     public int $term_id;
     public string $slug;
+    public string $name;
+}
+
+final class WP_Post_Type
+{
+    public string $label;
+}
+
+final class WP_Taxonomy
+{
+    public string $label;
+}
+
+final class WP_Roles
+{
+    /** @return array<string, string> */
+    public function get_names(): array {}
 }
 
 class WP_Error
@@ -87,3 +104,30 @@ final class WP_User
     public array $roles = [];
 }
 function wp_get_current_user(): WP_User {}
+
+/**
+ * @param array<string, mixed> $args
+ * @return list<WP_Post>|false */
+function get_pages(array $args = []): array|false {}
+/** @return list<int> */
+function get_post_ancestors(int|WP_Post $post): array {}
+/**
+ * @param array<string, mixed> $args
+ * @return array<string, WP_Post_Type> */
+function get_post_types(array $args = [], string $output = 'names'): array {}
+/**
+ * @param array<string, mixed> $args
+ * @return array<string, WP_Taxonomy> */
+function get_taxonomies(array $args = [], string $output = 'names'): array {}
+/**
+ * @param array<string, mixed> $args
+ * @return list<WP_Term>|WP_Error */
+function get_terms(array $args = []): array|WP_Error {}
+/** @return list<int> */
+function get_ancestors(int $object_id = 0, string $object_type = '', string $resource_type = ''): array {}
+function wp_roles(): WP_Roles {}
+function translate_user_role(string $name, string $domain = 'default'): string {}
+/**
+ * @param array<string, mixed> $args
+ * @return list<string> */
+function pll_languages_list(array $args = []): array {}
