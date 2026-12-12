@@ -18,18 +18,32 @@ final class OptionSearch
     private const MAX_SEARCH = 100;
 
     /**
-     * The route's query: `source`, `search`, `picked` (a JSON array of strings).
+     * The route's answer. `$build(source, search, picked)` returns that source's choices (a CMS
+     * adapter may already narrow them by the search); a failing adapter answers with no choices.
+     * Query: `source`, `search`, `picked` (a JSON array of strings).
      *
-     * @param array<string, list<array<string, mixed>>> $lists
+     * @param callable(string, string, list<string>): list<array<string, mixed>> $build
      *
      * @return list<array{text: string, value: string, group?: string}>
      */
-    public static function fromQuery(array $lists, mixed $source, mixed $search, mixed $picked): array
+    public static function answer(callable $build, mixed $source, mixed $search, mixed $picked): array
     {
-        $decoded = is_string($picked) ? json_decode($picked, true) : null;
-        $values = is_array($decoded) ? array_values(array_filter($decoded, 'is_string')) : [];
+        $source = self::string($source);
+        if (!in_array($source, self::SOURCES, true)) {
+            return [];
+        }
 
-        return self::filter($lists, self::string($source), self::string($search), array_slice($values, 0, 500));
+        $search = mb_substr(trim(self::string($search)), 0, self::MAX_SEARCH);
+        $decoded = is_string($picked) ? json_decode($picked, true) : null;
+        $values = is_array($decoded) ? array_slice(array_values(array_filter($decoded, 'is_string')), 0, 500) : [];
+
+        try {
+            $options = $build($source, $search, $values);
+        } catch (\Throwable) {
+            $options = [];
+        }
+
+        return self::filter([$source => $options], $source, $search, $values);
     }
 
     /**

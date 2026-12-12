@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Popups\Joomla;
 
 use YOOtheme\Builder;
-use YOOtheme\Builder\BuilderConfig;
 use YOOtheme\Config;
 
 // Only on Joomla: the WordPress package never ships this module, but guard anyway.
@@ -14,14 +13,9 @@ if (!class_exists(\Joomla\CMS\Factory::class)) {
 }
 
 return [
-    // Live pick lists (field type `popups-picker`); YOOtheme's guard: edit rights + CSRF header.
+    // Live pick lists of the Popup element (field type `popups-picker`); YOOtheme's guard: edit rights.
     'routes' => [
         ['get', '/popups/options', [BuilderOptions::class, 'search']],
-    ],
-
-    'events' => [
-        // Choices for the Popup element's pick lists, only built for the customizer.
-        BuilderConfig::class => [BuilderOptions::class => 'handle'],
     ],
 
     'actions' => [

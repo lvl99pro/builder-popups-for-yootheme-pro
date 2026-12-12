@@ -5,83 +5,80 @@ declare(strict_types=1);
 namespace Popups\WordPress;
 
 use Popups\OptionSearch;
-use YOOtheme\Builder\BuilderConfig;
 use YOOtheme\Http\Request;
 use YOOtheme\Http\Response;
 
 /**
- * Choices for the Popup element's pick lists ("Show on pages", content types, categories and
- * tags, languages, roles), handed to the builder as `yootheme.builder.popups` — the same way
- * YOOtheme feeds its own template rules. The values are what the rules compare on the site:
- * page ids, post type and term slugs, language codes, role slugs.
+ * Choices for the Popup element's pick lists (field type `popups-picker`): "Show on pages", content
+ * types, categories and tags, languages, roles. Answered by GET popups/options while the editor
+ * types, so an item created after the customizer opened shows up. The values are what the rules
+ * compare on the site: page ids, post type and term slugs, language codes, role slugs.
  */
 final class BuilderOptions
 {
-    /**
-     * Untyped on purpose: YOOtheme resolves typed listener parameters from its container, and a
-     * fresh BuilderConfig re-emits this event — an endless loop that exhausts the memory.
-     *
-     * @param mixed $config the BuilderConfig
-     */
-    public static function handle($config): void
-    {
-        if (!$config instanceof BuilderConfig) {
-            return;
-        }
+    private const PAGE_LIMIT = 50;
 
-        try {
-            $config->merge(['popups' => self::lists()]);
-        } catch (\Throwable) {
-            // A failing list must never break the builder: the fields just stay empty.
-        }
-    }
-
-    /**
-     * GET popups/options (field type `popups-picker`): the lists are rebuilt on every call, so an
-     * item created after the customizer opened shows up. YOOtheme's route guard already limits it
-     * to users who may edit the theme.
-     */
+    /** GET popups/options. YOOtheme's route guard limits it to users who may edit the theme. */
     public static function search(Request $request, Response $response): Response
     {
-        try {
-            $lists = self::lists();
-        } catch (\Throwable) {
-            $lists = [];
-        }
-
-        return $response->withJson(OptionSearch::fromQuery(
-            $lists,
+        return $response->withJson(OptionSearch::answer(
+            self::source(...),
             $request->getQueryParam('source'),
             $request->getQueryParam('search'),
             $request->getQueryParam('picked'),
         ));
     }
 
-    /** @return array<string, list<array<string, mixed>>> */
-    public static function lists(): array
+    /**
+     * @param list<string> $picked
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function source(string $source, string $search = '', array $picked = []): array
     {
-        return [
-            'pages' => self::pages(),
+        return match ($source) {
+            'pages' => self::pages($search, $picked),
             'types' => self::types(),
             'terms' => self::terms(),
             'languages' => self::languages(),
             'roles' => self::roles(),
-        ];
+            default => [],
+        };
     }
 
-    /** @return list<array{text: string, value: string}> pages, children indented under their parent */
-    private static function pages(): array
+    /**
+     * Pages are searched in the database (a site may have thousands): the first matches by title,
+     * plus the pages already picked so their titles show. Children are indented under their parent.
+     *
+     * @param list<string> $picked
+     *
+     * @return list<array{text: string, value: string}>
+     */
+    private static function pages(string $search, array $picked): array
     {
-        $pages = get_pages(['post_status' => ['publish', 'private'], 'sort_column' => 'menu_order,post_title']);
-        $options = [];
+        $query = [
+            'post_type' => 'page',
+            'post_status' => ['publish', 'private'],
+            'orderby' => ['menu_order' => 'ASC', 'title' => 'ASC'],
+            'posts_per_page' => self::PAGE_LIMIT,
+        ];
 
-        foreach (is_array($pages) ? $pages : [] as $page) {
-            $depth = count(get_post_ancestors($page));
-            $title = $page->post_title !== '' ? $page->post_title : '#' . $page->ID;
-            $options[] = ['text' => str_repeat('- ', $depth) . html_entity_decode($title), 'value' => (string) $page->ID];
+        $ids = array_values(array_filter(array_map('intval', $picked), static fn(int $id): bool => $id > 0));
+        if (ctype_digit($search)) {
+            $ids[] = (int) $search;
         }
 
-        return $options;
+        $posts = $ids === [] ? [] : get_posts(['include' => $ids, 'posts_per_page' => count($ids)] + $query);
+        $posts = [...$posts, ...get_posts($query + ($search === '' ? [] : ['s' => $search, 'search_columns' => ['post_title']]))];
+
+        $options = [];
+        foreach ($posts as $page) {
+            $depth = count(get_post_ancestors($page));
+            $title = $page->post_title !== '' ? $page->post_title : '#' . $page->ID;
+            $options[(string) $page->ID] = ['text' => str_repeat('- ', $depth) . html_entity_decode($title), 'value' => (string) $page->ID];
+        }
+
+        return array_values($options);
     }
 
     /** @return list<array{text: string, value: string}> */

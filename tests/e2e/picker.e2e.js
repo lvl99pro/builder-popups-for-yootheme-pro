@@ -1,0 +1,146 @@
+// Customizer checks for the rule pick lists (field type `popups-picker`, route popups/options), run
+// by tests/e2e/run.sh picker through `playwright-cli run-code`. Needs POPUPS_E2E_LOGIN (an admin)
+// and, on WordPress, the fixture pages from tests/e2e/fixtures.php. Returns [{name, pass, detail}].
+//
+// The field is mounted with YOOtheme's own Vue and field registry inside the real customizer, so
+// these checks cover the component and the route without clicking through the builder tree.
+async (page) => {
+  const base = 'http://localhost:8080'; // run.sh replaces this with $POPUPS_E2E_BASE
+  const urls = null; // run.sh fills it from POPUPS_E2E_URLS (Joomla); null = WordPress
+  const login = null; // run.sh fills "user:password" from POPUPS_E2E_LOGIN
+  const customizer = null; // run.sh fills it from POPUPS_E2E_CUSTOMIZER (Joomla: path with the template style id)
+  const results = [];
+  const check = (name, pass, detail = '') => results.push({ name, pass: !!pass, detail: String(detail) });
+  const isJoomla = !!urls;
+
+  if (!login) {
+    check('picker: needs POPUPS_E2E_LOGIN (an administrator)', false);
+    return results;
+  }
+
+  const at = login.indexOf(':');
+  const [user, password] = [login.slice(0, at), login.slice(at + 1)];
+  if (isJoomla) {
+    await page.goto(`${base}/administrator/index.php`);
+    await page.fill('input[name="username"]', user);
+    await page.fill('input[name="passwd"]', password);
+    await Promise.all([page.waitForLoadState('load'), page.click('#btn-login-submit')]);
+  } else {
+    await page.goto(`${base}/wp-login.php`);
+    await page.fill('#user_login', user);
+    await page.fill('#user_pass', password);
+    await Promise.all([page.waitForLoadState('load'), page.click('#wp-submit')]);
+  }
+
+  page.on('dialog', (d) => d.accept());
+  // Up to 3 tries, polled: on Joomla a fresh browser gets the welcome Guided Tour, whose state
+  // (sessionStorage) sends the next admin page back to the dashboard once.
+  let ready = false;
+  for (let attempt = 0; attempt < 3 && !ready; attempt++) {
+    await page.evaluate(() => sessionStorage.clear()).catch(() => {});
+    await page.goto(base + (customizer ?? '/wp-admin/admin-ajax.php?action=yootheme&yootheme=customizer')).catch(() => {});
+    for (let i = 0; i < 30 && !ready; i++) {
+      await page.waitForTimeout(500);
+      ready = await page.evaluate(() => !!(window.$fields?.FieldPopupsPicker && window.yootheme?.http && window.Vue)).catch(() => false);
+    }
+  }
+  check('picker: field registered in the customizer', ready, ready ? '' : page.url());
+  if (!ready) {
+    return results;
+  }
+
+  // --- route -----------------------------------------------------------------------------------
+  const ask = (query) => page.evaluate((q) => window.yootheme.http('popups/options').query(q).get().json(), query);
+  const roles = await ask({ source: 'roles', search: 'admin', picked: '[]' });
+  check('route: roles search finds the administrator role', roles.some((o) => /administrator/i.test(o.text)), JSON.stringify(roles));
+  check('route: unknown source answers nothing', (await ask({ source: 'users', search: '', picked: '[]' })).length === 0);
+  check('route: malformed picked is ignored', Array.isArray(await ask({ source: 'roles', search: '', picked: '{bad' })));
+
+  // The absolute URL the client used, fetched again without the editor's cookies: YOOtheme's route
+  // guard must refuse it.
+  const anonymous = await page.evaluate(async () => {
+    const url = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /popups(%2F|\/)options/.test(n)).pop();
+    const response = await fetch(url, { credentials: 'omit', headers: { accept: 'application/json' } });
+    return response.status;
+  });
+  check('route: refuses visitors without a session', anonymous === 401 || anonymous === 403, anonymous);
+
+  let pageId = null;
+  if (!isJoomla) {
+    const found = await ask({ source: 'pages', search: 'e2e Delay', picked: '[]' });
+    pageId = found.find((o) => o.text === 'Popups e2e Delay')?.value ?? null;
+    check('route: pages are searched by title in the database', pageId !== null, JSON.stringify(found.slice(0, 3)));
+    const byId = await ask({ source: 'pages', search: String(pageId), picked: '[]' });
+    check('route: a page id typed as the search finds that page', byId.some((o) => o.value === pageId));
+    const picked = await ask({ source: 'pages', search: 'zz-no-such-page', picked: JSON.stringify([pageId]) });
+    check('route: picked pages come back even when they do not match', picked.length === 1 && picked[0].value === pageId, JSON.stringify(picked));
+  }
+
+  // --- field -----------------------------------------------------------------------------------
+  const source = isJoomla ? 'roles' : 'pages';
+  const term = isJoomla ? 'admin' : 'e2e Delay';
+  await page.evaluate((src) => {
+    const host = document.createElement('div');
+    host.id = 'popups-picker-e2e';
+    host.style.cssText = 'position:fixed;top:10px;left:10px;width:380px;z-index:99999;background:#fff;padding:10px';
+    document.body.appendChild(host);
+    // Vue 2 replaces the element it mounts on: mount on a child so the host keeps its id.
+    const mount = host.appendChild(document.createElement('div'));
+    window.popupsPickerE2E = { value: [] };
+    const Vue = window.Vue;
+    new Vue({
+      el: mount,
+      provide: { Fields: { evaluate: () => true } },
+      data: () => ({ values: window.popupsPickerE2E }),
+      render(h) {
+        return h(window.$fields.FieldPopupsPicker, {
+          props: { field: { name: 'value', label: 'E2E', source: src }, values: this.values },
+          on: { change: (value) => (this.values.value = value) },
+        });
+      },
+    });
+  }, source);
+
+  const input = page.locator('#popups-picker-e2e input[role="combobox"]');
+  const value = () => page.evaluate(() => window.popupsPickerE2E.value.slice());
+  check('field: combobox with list autocomplete', (await input.getAttribute('aria-autocomplete')) === 'list');
+
+  await input.click();
+  await input.fill(term);
+  await input.press('Enter');
+  check('field: Enter before the search answers picks nothing', (await value()).length === 0);
+  const listed = await page
+    .waitForFunction(
+      (t) => {
+        const options = [...document.querySelectorAll('#popups-picker-e2e [role="option"]')];
+        return options.length > 0 && options.every((o) => o.textContent.toLowerCase().includes(t.toLowerCase()));
+      },
+      term,
+      { timeout: 5000 },
+    )
+    .then(() => true, () => false);
+  check('field: typing lists matching options', listed);
+  check('field: expanded while open', (await input.getAttribute('aria-expanded')) === 'true');
+  const options = await page.locator('#popups-picker-e2e [role="option"]').count();
+  if (options > 1) {
+    await input.press('ArrowDown');
+    check('field: ArrowDown moves the active option', (await input.getAttribute('aria-activedescendant'))?.endsWith('-1'));
+    await input.press('ArrowUp');
+  }
+  check('field: an active option is announced', !!(await input.getAttribute('aria-activedescendant')));
+  const first = await page.locator('#popups-picker-e2e [role="option"]').first().textContent();
+  await input.press('Enter');
+  await page.waitForTimeout(300);
+  const after = await value();
+  check('field: Enter picks the active option', after.length === 1 && (isJoomla || after[0] === pageId), `${first} -> ${JSON.stringify(after)}`);
+  check('field: the pick shows as a removable label', (await page.locator('#popups-picker-e2e .uk-label button').count()) === 1);
+
+  await input.press('Escape');
+  check('field: Escape closes the list', (await input.getAttribute('aria-expanded')) === 'false');
+  await input.press('Backspace');
+  await page.waitForTimeout(100);
+  check('field: Backspace on an empty search removes the last pick', (await value()).length === 0);
+
+  await page.evaluate(() => document.getElementById('popups-picker-e2e')?.remove());
+  return results;
+}

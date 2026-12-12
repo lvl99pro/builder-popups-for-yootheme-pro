@@ -48,6 +48,22 @@ the Forms fixture `tests/Unit/fixtures/convertforms-5.2.7-all-types.json` and a 
 article. Result with the 0.2.0 zips: 7/7 on both; again with 0.3.0 (2026-12-11), 7/7 on both (Joomla:
 the conversion was saved; no notification mail reached `/tmp/joomla-mail.eml` this time).
 
+## Rule pick lists in the customizer (WordPress and Joomla)
+
+`tests/e2e/run.sh picker` logs in as an administrator (`POPUPS_E2E_LOGIN=user:password`), opens
+the customizer and checks the route `popups/options` (search, unknown source, malformed input,
+**401 for a visitor without a session**, WordPress pages searched in the database) and the field
+`popups-picker`, mounted with YOOtheme's own Vue and field registry: typing lists matches, Enter
+before the answer picks nothing, arrows/Enter/Escape/Backspace, ARIA combobox attributes. On
+WordPress it needs the fixture page "Popups e2e Delay". On Joomla pass the customizer path with
+the template style id, e.g. `POPUPS_E2E_BASE=http://localhost:8090 POPUPS_E2E_URLS=<any {} file>
+POPUPS_E2E_CUSTOMIZER='/administrator/index.php?option=com_ajax&templateStyle=9&p=customizer&format=html'`.
+A fresh browser gets Joomla's welcome Guided Tour, which sends the next admin page back to the
+dashboard once; the suite retries. Not covered: clicking through the builder tree to the Rules tab
+(checked by hand, 2026-12-12).
+
+Results on the Horizon demo stacks (YOOtheme Pro 5.0.58), 2026-12-12: WordPress 17/17, Joomla 14/14.
+
 ## Country rule on real Cloudflare (manual, 2026-12-11)
 
 The e2e mocks `/cdn-cgi/trace`. Once, live: a Cloudflare quick tunnel (`cloudflared tunnel --url`,

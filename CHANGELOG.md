@@ -7,10 +7,13 @@ All notable changes to this project are documented here. Versions follow [Semant
 ### Added
 
 - **Pick lists instead of typing:** "Show/Hide on content types", "Show/Hide for categories and
-  tags", "Languages" and "Roles" (Joomla: "User groups") are now lists of what the site has —
-  choose with a click instead of typing slugs. WordPress also gets **"Show on pages" / "Hide on
-  pages"**: a picked page or a "Show on URLs" pattern is enough, and both hide lists always win.
-  "Show on URLs" stays for whole sections (`/blog/*`).
+  tags", "Languages" and "Roles" (Joomla: "User groups") are now searchable lists of what the site
+  has — type a few letters and pick, instead of typing slugs. The choices are loaded while you
+  type, so a page, category or language created after the customizer opened shows up without a
+  reload; pages are searched in the database, so sites with thousands of pages stay fast. Keyboard:
+  arrows, Enter, Escape, Backspace removes the last pick. WordPress also gets **"Show on pages" /
+  "Hide on pages"**: a picked page or a "Show on URLs" pattern is enough, and both hide lists
+  always win. "Show on URLs" stays for whole sections (`/blog/*`).
   **Upgrading:** text typed in older versions keeps working. It shows in a "(typed)" field under
   the list until you clear it, and counts together with what you pick.
 

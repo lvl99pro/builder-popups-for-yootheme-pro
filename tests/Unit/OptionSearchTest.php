@@ -35,9 +35,22 @@ it('flattens optgroups into a group key', function () use ($lists) {
 
 it('ignores unknown sources and malformed query values', function () use ($lists) {
     expect(OptionSearch::filter($lists, 'users', ''))->toBe([])
-        ->and(OptionSearch::fromQuery($lists, ['pages'], null, '{bad'))->toBe([])
-        ->and(OptionSearch::fromQuery($lists, 'pages', 'home', '[2, "13"]'))->toBe([
+        ->and(OptionSearch::answer(fn() => $lists['pages'], ['pages'], null, '{bad'))->toBe([])
+        ->and(OptionSearch::answer(fn() => $lists['pages'], 'pages', 'home', '[2, "13"]'))->toBe([
             ['text' => '- Enterprise', 'value' => '13'],
             ['text' => 'Home', 'value' => '2'],
         ]);
+});
+
+it('asks the adapter for one source only, and survives a failing adapter', function () use ($lists) {
+    $asked = [];
+    $build = function (string $source, string $search, array $picked) use ($lists, &$asked): array {
+        $asked[] = [$source, $search, $picked];
+
+        return $lists[$source];
+    };
+
+    expect(OptionSearch::answer($build, 'pages', '  Pric ', '["2"]'))->toHaveCount(2)
+        ->and($asked)->toBe([['pages', 'Pric', ['2']]])
+        ->and(OptionSearch::answer(fn() => throw new RuntimeException('db down'), 'pages', '', null))->toBe([]);
 });

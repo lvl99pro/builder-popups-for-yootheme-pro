@@ -107,8 +107,10 @@ function wp_get_current_user(): WP_User {}
 
 /**
  * @param array<string, mixed> $args
- * @return list<WP_Post>|false */
-function get_pages(array $args = []): array|false {}
+ *
+ * @return list<WP_Post>
+ */
+function get_posts(array $args = []): array {}
 /** @return list<int> */
 function get_post_ancestors(int|WP_Post $post): array {}
 /**

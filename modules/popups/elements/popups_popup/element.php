@@ -25,11 +25,10 @@ $menuItems = [
     'attrs' => ['multiple' => true, 'class' => 'uk-height-small'],
 ];
 
-// Pick lists (0.5): multi-selects fed by `yootheme.builder.popups`, which the CMS adapter fills in
-// the customizer (BuilderOptions). The value is a list; the text fields of older versions keep
-// working and stay visible only while they hold something.
-// PoC: live, searchable pick list (assets/picker.js, route popups/options). Same stored value as
-// the 0.5 native multi-select: a list of strings.
+// Pick lists (0.5): field type `popups-picker` (assets/picker.js), a searchable multi-select that
+// asks the CMS adapter (route popups/options, BuilderOptions) while the editor types. The value is a
+// list of strings; the text fields of older versions keep working and stay visible only while they
+// hold something.
 $pick = static fn(string $list): array => [
     'type' => 'popups-picker',
     'source' => $list,
@@ -225,7 +224,7 @@ return [
         ...(!$isJoomla ? [
             'pages_show' => [
                 'label' => 'Show on pages',
-                'description' => 'Optional. Only on these pages; Ctrl/Cmd-click to pick several. Together with "Show on URLs", either one is enough.',
+                'description' => 'Optional. Only on these pages. Together with "Show on URLs", either one is enough.',
             ] + $pick('pages'),
             'pages_hide' => [
                 'label' => 'Hide on pages',
@@ -280,8 +279,8 @@ return [
         'types_show_list' => [
             'label' => 'Show on content types',
             'description' => $isJoomla
-                ? 'Optional. Articles, category pages, featured articles or the pages of another component; Ctrl/Cmd-click to pick several.'
-                : 'Optional. On the single pages of these content types; Ctrl/Cmd-click to pick several.',
+                ? 'Optional. Articles, category pages, featured articles or the pages of another component.'
+                : 'Optional. On the single pages of these content types.',
         ] + $pick('types'),
         'types_show' => ['label' => 'Show on content types (typed)'] + $typed('types_show'),
         'types_hide_list' => [
@@ -292,8 +291,8 @@ return [
         'terms_show_list' => [
             'label' => 'Show for categories and tags',
             'description' => $isJoomla
-                ? 'Optional. Articles in these categories or with these tags, and the category pages themselves; Ctrl/Cmd-click to pick several.'
-                : 'Optional. Posts in these categories or with these tags (any taxonomy), and their archive pages; Ctrl/Cmd-click to pick several.',
+                ? 'Optional. Articles in these categories or with these tags, and the category pages themselves.'
+                : 'Optional. Posts in these categories or with these tags (any taxonomy), and their archive pages.',
         ] + $pick('terms'),
         'terms_show' => ['label' => 'Show for categories and tags (typed)'] + $typed('terms_show'),
         'terms_hide_list' => [
@@ -304,8 +303,8 @@ return [
         'languages_list' => [
             'label' => 'Languages',
             'description' => $isJoomla
-                ? 'Optional. Show only in these site languages; Ctrl/Cmd-click to pick several.'
-                : 'Optional. Show only in these languages (Polylang, WPML or the site language); Ctrl/Cmd-click to pick several.',
+                ? 'Optional. Show only in these site languages.'
+                : 'Optional. Show only in these languages (Polylang, WPML or the site language).',
         ] + $pick('languages'),
         'languages' => ['label' => 'Languages (typed)'] + $typed('languages'),
         'sources_show' => [
@@ -334,7 +333,7 @@ return [
             'label' => $isJoomla
                 ? 'User groups'
                 : 'Roles',
-            'description' => 'Optional, with "Only logged-in users". Empty = any logged-in user. Ctrl/Cmd-click to pick several.',
+            'description' => 'Optional, with "Only logged-in users". Empty = any logged-in user.',
             'enable' => "audience == 'members'",
         ] + $pick('roles'),
         'roles' => [

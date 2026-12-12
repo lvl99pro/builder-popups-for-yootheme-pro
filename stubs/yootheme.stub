@@ -61,15 +61,6 @@ class Path
  */
 function app(string $id) {}
 
-namespace YOOtheme\Builder;
-
-/** Builder data for the customizer, read by fields as `yootheme.builder.<key>`. */
-class BuilderConfig
-{
-    /** @param array<string, mixed> $values */
-    public function merge(array $values): void {}
-}
-
 namespace YOOtheme\Http;
 
 class Request

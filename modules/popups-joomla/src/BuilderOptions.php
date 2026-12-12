@@ -9,14 +9,13 @@ use Joomla\CMS\Language\Text;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
 use Popups\OptionSearch;
-use YOOtheme\Builder\BuilderConfig;
 use YOOtheme\Http\Request;
 use YOOtheme\Http\Response;
 
 /**
- * Choices for the Popup element's pick lists (content types, categories and tags, languages,
- * user groups), handed to the builder as `yootheme.builder.popups` — the same way YOOtheme feeds
- * its own template rules. The values are what the rules compare on the site: the view or
+ * Choices for the Popup element's pick lists (field type `popups-picker`): content types,
+ * categories and tags, languages, user groups. Answered by GET popups/options while the editor
+ * types, so an item created after the customizer opened shows up. The values are what the rules compare on the site: the view or
  * component name, category and tag aliases, language tags, user group ids.
  */
 final class BuilderOptions
@@ -29,57 +28,29 @@ final class BuilderOptions
         'postinstall', 'redirect', 'scheduler', 'templates', 'workflow',
     ];
 
-    /**
-     * Untyped on purpose: YOOtheme resolves typed listener parameters from its container, and a
-     * fresh BuilderConfig re-emits this event — an endless loop that exhausts the memory.
-     *
-     * @param mixed $config the BuilderConfig
-     */
-    public static function handle($config): void
-    {
-        if (!$config instanceof BuilderConfig) {
-            return;
-        }
-
-        try {
-            $config->merge(['popups' => self::lists()]);
-        } catch (\Throwable) {
-            // A failing list must never break the builder: the fields just stay empty.
-        }
-    }
-
-    /**
-     * GET popups/options (field type `popups-picker`): the lists are rebuilt on every call, so an
-     * item created after the customizer opened shows up. YOOtheme's route guard already limits it
-     * to users who may edit the theme.
-     */
+    /** GET popups/options. YOOtheme's route guard limits it to users who may edit the theme. */
     public static function search(Request $request, Response $response): Response
     {
-        try {
-            $lists = self::lists();
-        } catch (\Throwable) {
-            $lists = [];
-        }
-
-        return $response->withJson(OptionSearch::fromQuery(
-            $lists,
+        return $response->withJson(OptionSearch::answer(
+            self::source(...),
             $request->getQueryParam('source'),
             $request->getQueryParam('search'),
             $request->getQueryParam('picked'),
         ));
     }
 
-    /** @return array<string, list<array<string, mixed>>> */
-    public static function lists(): array
+    /** @return list<array<string, mixed>> */
+    public static function source(string $source): array
     {
         $db = Factory::getContainer()->get(DatabaseInterface::class);
 
-        return [
+        return match ($source) {
             'types' => self::types($db),
             'terms' => self::terms($db),
             'languages' => self::languages($db),
             'roles' => self::roles($db),
-        ];
+            default => [],
+        };
     }
 
     /** @return list<array{text: string, value: string}> content views, then the site's other components */
