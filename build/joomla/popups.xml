@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <extension type="plugin" group="system" method="upgrade">
     <name>PLG_SYSTEM_POPUPS</name>
+    <author>Lucas C.S.</author>
+    <authorEmail>lucascs@protonmail.com</authorEmail>
+    <authorUrl>https://github.com/lucascouts</authorUrl>
     <version>{{VERSION}}</version>
     <description>PLG_SYSTEM_POPUPS_XML_DESCRIPTION</description>
     <creationDate>{{DATE}}</creationDate>

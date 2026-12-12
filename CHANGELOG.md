@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **Element picker:** the Popup element moved from "Basic" to its own **Yoolab** section, where
+  all of our elements are grouped, with a blue icon (#4f5bf0) to tell it apart from YOOtheme's.
+- **Author:** Lucas C.S. (https://github.com/lucascouts) in the WordPress plugin header and the
+  Joomla manifest, which showed no author before.
+
 ## [0.4.1] - 2026-12-12
 
 ### Fixed

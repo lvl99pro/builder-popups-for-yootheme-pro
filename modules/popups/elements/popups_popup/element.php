@@ -30,7 +30,7 @@ $menuItems = [
 return [
     'name' => Nesting::TYPE,
     'title' => 'Popup',
-    'group' => 'basic',
+    'group' => 'yoolab',
     'icon' => '${url:images/icon.svg}',
     'iconSmall' => '${url:images/iconSmall.svg}',
     'element' => true,
