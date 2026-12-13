@@ -179,5 +179,15 @@
     "Only after a conversion": "Só depois de uma conversão",
     "Monday to Friday": "Segunda a sexta",
     "Saturday and Sunday": "Sábado e domingo",
-    "Choose days": "Escolher os dias"
+    "Choose days": "Escolher os dias",
+    "When a link to another site is clicked": "Ao clicar num link para outro site",
+    "Asks before the visitor leaves for another site through a link. \"Continue\" and \"Stay\" buttons are added under your content (or add your own button with <code>data-popups-continue</code>). Links to this site and to the sites below never ask. Optional selector: only links inside matching elements. Frequency applies: \"Once per session\" asks only for the first link.": "Pergunta antes de o visitante sair para outro site por um link. Os botões \"Continuar\" e \"Ficar\" são adicionados abaixo do seu conteúdo (ou adicione o seu próprio botão com <code>data-popups-continue</code>). Links para este site e para os sites abaixo nunca perguntam. Seletor opcional: só links dentro dos elementos correspondentes. A frequência vale: \"Uma vez por sessão\" pergunta só no primeiro link.",
+    "Sites that never ask": "Sites que nunca perguntam",
+    "One domain per line; its subdomains are included.": "Um domínio por linha; os subdomínios dele estão incluídos.",
+    "Continue button": "Botão Continuar",
+    "Empty: \"Continue to example.com\" in the visitor's language. <code>%host%</code> is replaced by the site the link goes to.": "Vazio: \"Continuar para exemplo.com\" no idioma do visitante. <code>%host%</code> é trocado pelo site para onde o link vai.",
+    "Stay button": "Botão Ficar",
+    "Empty: \"Stay on this site\" in the visitor's language.": "Vazio: \"Ficar neste site\" no idioma do visitante.",
+    "Continue to %host%": "Continuar para %host%",
+    "Stay on this site": "Ficar neste site"
 }

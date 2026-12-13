@@ -296,6 +296,31 @@ export const keyFromHref = (href, here) => {
 };
 
 /**
+ * External link warning: the host a link leaves the site for, or null when it stays. Only http(s)
+ * links count; "www." is ignored, the site's own subdomains (and its parent domain) are the site,
+ * and `allow` lists hosts that never ask (their subdomains too).
+ */
+export const externalHost = (href, here, allow = []) => {
+  try {
+    const url = new URL(href, here);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    const bare = (host) => host.toLowerCase().replace(/^www\./, '').replace(/\.$/, '');
+    const host = bare(url.hostname);
+    const own = bare(new URL(here).hostname);
+    const within = (a, b) => a === b || a.endsWith(`.${b}`);
+    if (within(host, own) || within(own, host)) return null;
+    if (allow.some((site) => typeof site === 'string' && site && within(host, site))) return null;
+    return url.hostname;
+  } catch {
+    return null;
+  }
+};
+
+/** A click that opens a link elsewhere (new tab, download…) is the visitor's own choice. */
+export const plainClick = (event) =>
+  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+
+/**
  * Google-safe mode: on phones, a modal opened automatically would cover the content (an
  * "intrusive interstitial" for Google). It opens as a non-blocking bottom bar instead; a popup the
  * visitor asked for (click, link) keeps its layout.
@@ -400,6 +425,26 @@ function start() {
     if (!dialog) return null;
     // Customizer preview: the builder selects elements by data-id; the copy must not compete.
     if (popup.cfg.preview) for (const el of dialog.querySelectorAll('[data-id]')) el.removeAttribute('data-id');
+    // External link warning: "Continue" and "Stay" under the content, unless the author made their own.
+    if (popup.cfg.external && !dialog.querySelector('[data-popups-continue]')) {
+      const actions = document.createElement('div');
+      actions.className = 'popups-dialog__actions uk-margin-top';
+      const button = (className, attribute, text) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = `uk-button ${className}`;
+        el.setAttribute(attribute, '');
+        el.dataset.popupsText = text;
+        el.textContent = text;
+        return el;
+      };
+      actions.append(
+        button('uk-button-primary', 'data-popups-continue', String(popup.cfg.external.continue ?? '')),
+        ' ',
+        button('uk-button-default', 'data-popups-close', String(popup.cfg.external.stay ?? '')),
+      );
+      (dialog.querySelector('.popups-dialog__body') ?? dialog).append(actions);
+    }
     document.body.append(dialog);
 
     dialog.addEventListener('click', (event) => {
@@ -409,7 +454,13 @@ function start() {
         popup.converted = true;
         emit('convert', popup);
       }
-      if (target?.closest('[data-popups-close]')) {
+      if (target?.closest('[data-popups-continue]')) {
+        event.preventDefault();
+        const leaving = popup.leaving;
+        popup.leaving = null;
+        dialog.close();
+        if (leaving) follow(leaving);
+      } else if (target?.closest('[data-popups-close]')) {
         event.preventDefault();
         dialog.close();
       } else if (popup.cfg.backdropClose && popup.cfg.layout === 'modal' && isBackdropClick(dialog, event)) {
@@ -418,6 +469,7 @@ function start() {
     });
 
     dialog.addEventListener('close', () => {
+      popup.leaving = null; // closed without "Continue": the visitor stays
       popup.stopTimer?.();
       pauseMedia(dialog);
       remember(popup.cfg, env());
@@ -491,6 +543,12 @@ function start() {
     const dialog = mount(popup);
     if (!dialog || dialog.open) return;
     dialog.classList.toggle('popups-dialog--safe', safeMode);
+    if (popup.cfg.external) {
+      // The preview has no link: show a sample address.
+      const host = popup.leaving?.host ?? 'example.com';
+      for (const el of dialog.querySelectorAll('[data-popups-destination]')) el.textContent = host;
+      for (const el of dialog.querySelectorAll('[data-popups-text]')) el.textContent = el.dataset.popupsText.replaceAll('%host%', host);
+    }
 
     popup.opener = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     popup.shownModal = modal; // safe mode shows a modal popup as a bar
@@ -687,6 +745,25 @@ function start() {
     } else if (cfg.trigger === 'hover') {
       // May fire on every hover: re-check the cap each time ("once per session" stops after one).
       armHover(cfg.selector, () => !capped(cfg, env()) && open(popup, 'hover'));
+    } else if (cfg.trigger === 'external') {
+      // Bubble phase: a site script that handles the link itself (preventDefault) wins.
+      document.addEventListener('click', (event) => {
+        if (event.defaultPrevented || !plainClick(event)) return;
+        const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+        if (!link || link.hasAttribute('download') || link.closest('dialog[data-popups-dialog]')) return;
+        if (cfg.selector && !matchesSelector(link, cfg.selector)) return;
+        const host = externalHost(link.href, location.href, cfg.external?.allow ?? []);
+        // Never block a link the popup could not show for: a cap, a consent banner, another modal.
+        if (!host || capped(cfg, env()) || consentBannerVisible() || current) return;
+        event.preventDefault();
+        popup.leaving = { href: link.href, target: link.getAttribute('target') ?? '', host };
+        open(popup, 'external', link, true);
+        if (!popup.dialog?.open) {
+          const leaving = popup.leaving;
+          popup.leaving = null;
+          if (leaving) follow(leaving);
+        }
+      });
     } else if (cfg.trigger === 'event' && validEventName(cfg.event)) {
       // May fire many times (each form sent): re-check the cap every time.
       document.addEventListener(cfg.event, (event) => {
@@ -754,6 +831,13 @@ function visitorCountry(storageOk) {
     return country;
   })();
   return countryLookup;
+}
+
+/** Goes where the link pointed, in the window it asked for ("_blank": a new tab, without opener). */
+function follow({ href, target }) {
+  if (!/^https?:/i.test(href)) return;
+  if (target && target !== '_self') window.open(href, target, 'noopener');
+  else location.assign(href);
 }
 
 const matchesSelector = (target, selector) => {

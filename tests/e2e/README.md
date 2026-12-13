@@ -155,6 +155,11 @@ manager: the modal waits for its banner, storage falls back to the session). The
 server-side hook as a site would: WordPress `mu-plugins/popups-e2e-gate.php` (delete it after the
 run), Joomla a system plugin `popupse2egate` (removed by `cleanup`). Counter-check: with the hook
 removed the popup "gated" is rendered again, on both.
+Result 2026-12-13 (external link warning, 0.8.0-dev, same stacks): WordPress 153/153, Joomla 156/156
+with the page `external` (asks before another site, shows the host, Stay keeps the page, Continue
+follows the link, `target="_blank"` in a new tab with `noopener`, a site in "never ask", mailto
+and Ctrl/Cmd+click left alone). The other sites are answered by Playwright (`context.route`), so
+nothing leaves the sandbox. Picker suite (WordPress) 54/54 with the panel check of its fields.
 
 ## Consent banners from other plugins (WordPress, manual, 2026-12-13)
 

@@ -179,5 +179,15 @@
     "Only after a conversion": "Seulement après une conversion",
     "Monday to Friday": "Du lundi au vendredi",
     "Saturday and Sunday": "Samedi et dimanche",
-    "Choose days": "Choisir les jours"
+    "Choose days": "Choisir les jours",
+    "When a link to another site is clicked": "Au clic sur un lien vers un autre site",
+    "Asks before the visitor leaves for another site through a link. \"Continue\" and \"Stay\" buttons are added under your content (or add your own button with <code>data-popups-continue</code>). Links to this site and to the sites below never ask. Optional selector: only links inside matching elements. Frequency applies: \"Once per session\" asks only for the first link.": "Demande confirmation avant que le visiteur ne parte vers un autre site par un lien. Les boutons « Continuer » et « Rester » sont ajoutés sous votre contenu (ou ajoutez votre propre bouton avec <code>data-popups-continue</code>). Les liens vers ce site et vers les sites ci-dessous ne demandent jamais. Sélecteur facultatif : seulement les liens dans les éléments correspondants. La fréquence s’applique : « Une fois par session » ne demande qu’au premier lien.",
+    "Sites that never ask": "Sites qui ne demandent jamais",
+    "One domain per line; its subdomains are included.": "Un domaine par ligne ; ses sous-domaines sont inclus.",
+    "Continue button": "Bouton Continuer",
+    "Empty: \"Continue to example.com\" in the visitor's language. <code>%host%</code> is replaced by the site the link goes to.": "Vide : « Continuer vers example.com » dans la langue du visiteur. <code>%host%</code> est remplacé par le site vers lequel va le lien.",
+    "Stay button": "Bouton Rester",
+    "Empty: \"Stay on this site\" in the visitor's language.": "Vide : « Rester sur ce site » dans la langue du visiteur.",
+    "Continue to %host%": "Continuer vers %host%",
+    "Stay on this site": "Rester sur ce site"
 }

@@ -49,6 +49,13 @@ $config = $isCustomizer
     ? ['key' => $key, 'trigger' => 'click', 'selector' => '', 'frequency' => 'always', 'preview' => true] + $settings->toConfig()
     : ['key' => $key] + $settings->toConfig();
 
+// External link warning: the default button texts, in the visitor's language (%host% = the site
+// the link goes to, filled in by the browser).
+if ($config['external'] !== null) {
+    $config['external']['continue'] = $config['external']['continue'] !== '' ? $config['external']['continue'] : I18n::t('Continue to %host%');
+    $config['external']['stay'] = $config['external']['stay'] !== '' ? $config['external']['stay'] : I18n::t('Stay on this site');
+}
+
 $dialog = $this->el('dialog', [
     'class' => $classes,
     'aria-label' => $settings->label,

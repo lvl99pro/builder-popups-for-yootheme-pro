@@ -17,7 +17,7 @@ final class PopupSettings
     /** Traffic-source rule names: campaign parameters and the referrer host. */
     public const SOURCE_NAME = '/^(utm_[a-z]+|gclid|fbclid|msclkid|ttclid|ref|referrer)$/';
     public const LAYOUTS = ['modal', 'fullscreen', 'bar-bottom', 'bar-top', 'slide-in-right', 'slide-in-left'];
-    public const TRIGGERS = ['load', 'delay', 'scroll', 'click', 'exit', 'visible', 'idle', 'event', 'hover'];
+    public const TRIGGERS = ['load', 'delay', 'scroll', 'click', 'exit', 'visible', 'idle', 'event', 'hover', 'external'];
     public const FREQUENCIES = ['always', 'session', 'days'];
     public const WIDTHS = ['small', 'default', 'large', 'expand'];
     public const DEVICES = ['desktop', 'tablet', 'mobile'];
@@ -31,6 +31,8 @@ final class PopupSettings
     private const MAX_DELAY = 3600;
     private const MAX_DAYS = 365;
     private const EVENT_NAME = '/^[A-Za-z][\w:.-]{0,60}$/';
+    private const MAX_ALLOWED_SITES = 50;
+    private const MAX_BUTTON_TEXT = 80;
 
     /**
      * @param string $key storage key for frequency caps; stable across content edits
@@ -110,6 +112,11 @@ final class PopupSettings
         /** Key of the popup to open next ('' = none). */
         public readonly string $chain = '',
         public readonly string $chainOn = 'close',
+        /** @var list<string> "Sites that never ask" (external link warning): bare host names. */
+        public readonly array $externalAllow = [],
+        /** Button texts of the external link warning; '' = the translated default. */
+        public readonly string $externalContinue = '',
+        public readonly string $externalStay = '',
     ) {}
 
     /**
@@ -210,6 +217,9 @@ final class PopupSettings
             timezone: ($timezone ?? new \DateTimeZone(date_default_timezone_get()))->getName(),
             chain: self::chainKey($props['chain'] ?? ''),
             chainOn: self::oneOf($props['chain_on'] ?? null, self::CHAIN_ON, 'close'),
+            externalAllow: self::hosts($props['external_allow'] ?? ''),
+            externalContinue: mb_substr(self::text($props['external_continue'] ?? ''), 0, self::MAX_BUTTON_TEXT),
+            externalStay: mb_substr(self::text($props['external_stay'] ?? ''), 0, self::MAX_BUTTON_TEXT),
         );
     }
 
@@ -318,7 +328,7 @@ final class PopupSettings
     /**
      * Data for the browser runtime. Only behaviour: no content, no secrets.
      *
-     * @return array{key: string, layout: string, modal: bool, trigger: string, delay: int, scroll: int, selector: string, idle: int, event: string, frequency: string, days: int, backdropClose: bool, devices: list<string>, start: int|null, end: int|null, analytics: bool, countries: array{show: list<string>, hide: list<string>}, priority: int, skipIfShown: bool, mobileSafe: bool, test: string, weight: int, sources: array{show: list<array{0: string, 1: string}>, hide: list<array{0: string, 1: string}>}, autoClose: int, week: array{days: list<int>, from: int|null, to: int|null, tz: string}|null, chain: string, chainOn: string}
+     * @return array{key: string, layout: string, modal: bool, trigger: string, delay: int, scroll: int, selector: string, idle: int, event: string, frequency: string, days: int, backdropClose: bool, devices: list<string>, start: int|null, end: int|null, analytics: bool, countries: array{show: list<string>, hide: list<string>}, priority: int, skipIfShown: bool, mobileSafe: bool, test: string, weight: int, sources: array{show: list<array{0: string, 1: string}>, hide: list<array{0: string, 1: string}>}, autoClose: int, week: array{days: list<int>, from: int|null, to: int|null, tz: string}|null, chain: string, chainOn: string, external: array{allow: list<string>, continue: string, stay: string}|null}
      */
     public function toConfig(): array
     {
@@ -357,7 +367,37 @@ final class PopupSettings
             ],
             'chain' => $this->chain,
             'chainOn' => $this->chainOn,
+            // External link warning: sites that never ask, and the button texts ('' = default).
+            'external' => $this->trigger !== 'external' ? null : [
+                'allow' => $this->externalAllow,
+                'continue' => $this->externalContinue,
+                'stay' => $this->externalStay,
+            ],
         ];
+    }
+
+    /**
+     * "Sites that never ask": one per line or comma, typed as a domain or a URL
+     * ("https://www.partner.com/shop" → "partner.com"). Lower case, without "www."; anything that
+     * is not a host name is dropped.
+     *
+     * @return list<string>
+     */
+    private static function hosts(mixed $value): array
+    {
+        $hosts = [];
+
+        foreach (preg_split('/[\s,]+/', self::text($value)) ?: [] as $entry) {
+            $entry = strtolower(trim($entry));
+            $host = str_contains($entry, '/') ? (string) parse_url(str_contains($entry, '://') ? $entry : "//{$entry}", PHP_URL_HOST) : $entry;
+            $host = preg_replace('/^www\./', '', rtrim($host, '.')) ?? '';
+
+            if (preg_match('/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/', $host) === 1) {
+                $hosts[$host] = true;
+            }
+        }
+
+        return array_slice(array_keys($hosts), 0, self::MAX_ALLOWED_SITES);
     }
 
     /**

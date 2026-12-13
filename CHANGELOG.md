@@ -4,6 +4,19 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-13
+
+### Added
+
+- **Opens: "When a link to another site is clicked"** — an external link warning: the popup asks
+  before the visitor leaves through a link to another domain. "Continue to example.com" and "Stay
+  on this site" are added under the content (texts can be changed), or the author uses their own
+  button with `data-popups-continue`; `data-popups-destination` shows the site the link goes to.
+  The site's own subdomains, mailto/tel links, Ctrl/Cmd+clicks and the domains in "Sites that
+  never ask" (subdomains included) never ask; an optional selector limits it to some links. A link
+  with `target="_blank"` continues in a new tab without access to the page (`noopener`). Frequency
+  applies; a link is never blocked when the popup cannot show (cap, consent banner, another popup).
+
 ## [0.7.0] - 2026-12-13
 
 ### Added

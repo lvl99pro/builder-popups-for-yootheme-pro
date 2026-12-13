@@ -332,6 +332,17 @@ async (page) => {
       await page.waitForTimeout(500);
       check('panel: "When" shows only once "Then open" holds a popup', whenBefore === 0 && (await shown('When')) === 1, `before ${whenBefore}`);
       await chainInput.fill('');
+      // External link warning: its fields show only for that choice (switched back, never saved).
+      const opens = page.locator('select:visible').filter({ has: page.locator('option', { hasText: 'When a link to another site is clicked' }) }).first();
+      const allowBefore = await shown('Sites that never ask');
+      await opens.selectOption({ label: 'When a link to another site is clicked' });
+      await page.waitForTimeout(500);
+      check('panel: "When a link to another site is clicked" shows its fields and the selector', allowBefore === 0
+        && (await shown('Sites that never ask')) === 1 && (await shown('Continue button')) === 1 && (await shown('Stay button')) === 1
+        && (await shown('Selector')) === 1 && (await shown('Delay \\(seconds\\)')) === 0, `before ${allowBefore}`);
+      check('panel: … with its own help text', (await page.getByText('Asks before the visitor leaves for another site', { exact: false }).locator('visible=true').count()) === 1);
+      await opens.selectOption({ label: 'By itself: after a delay' });
+      await page.waitForTimeout(300);
       await page.getByRole('link', { name: 'Rules', exact: true }).click();
       await page.waitForTimeout(500);
       const before = await shown('Show for traffic sources');

@@ -121,6 +121,16 @@ $consent = [
     $html('<script>window.popupsE2eBanner = true; window.BuilderPopupsConsent = { hasConsent: function (c) { return c === "statistics"; }, bannerVisible: function () { return window.popupsE2eBanner; } };</script>'),
     $popup(['title' => 'Consent wait', 'trigger' => 'load', 'frequency' => 'days', 'days' => 7, 'popup_key' => 'consent-wait'], [$headline('E2E-CONSENT')]),
 ];
+// External link warning: links to other sites, one in a new tab, an allowed site, mailto.
+$external = [
+    $host,
+    $html('<p><a class="x-out" href="https://example.org/leave">Out</a> <a class="x-blank" href="https://example.net/new" target="_blank">Blank</a> <a class="x-partner" href="https://shop.partner.test/">Partner</a> <a class="x-mail" href="mailto:someone@example.org">Mail</a></p>'),
+    $popup(['title' => 'Leaving', 'trigger' => 'external', 'frequency' => 'always', 'popup_key' => 'leaving', 'external_allow' => 'partner.test'], [
+        $headline('E2E-LEAVING'),
+        $html('<p>Going to <strong data-popups-destination></strong></p>'),
+    ]),
+];
+$pages['external'] = $upsert('popups-e2e-external', 'Popups e2e external links', $page($external));
 $pages['v07'] = $upsert('popups-e2e-v07', 'Popups e2e 0.7', $page($v07(wp_timezone())));
 $pages['consent'] = $upsert('popups-e2e-consent', 'Popups e2e consent', $page($consent));
 

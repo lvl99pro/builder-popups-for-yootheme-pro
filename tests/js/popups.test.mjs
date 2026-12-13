@@ -559,3 +559,43 @@ test('consentManager: a site-registered tool wins over the built-in ones', () =>
   win.BuilderPopupsConsent = { bannerVisible: () => true };
   assert.equal(consentManager(win, fakeDoc()).name, 'cookieyes', 'without hasConsent it is ignored');
 });
+
+// --- external link warning ---------------------------------------------------------------------
+import { externalHost, plainClick } from '../../modules/popups/assets/popups.js';
+
+test('externalHost: another site is external; this site, its subdomains and www are not', () => {
+  const here = 'https://www.mysite.com/blog/post';
+  assert.equal(externalHost('https://other.org/page', here), 'other.org');
+  assert.equal(externalHost('http://www.other.org', here), 'www.other.org');
+  assert.equal(externalHost('/contact', here), null);
+  assert.equal(externalHost('https://mysite.com/shop', here), null, 'www is ignored');
+  assert.equal(externalHost('https://shop.mysite.com', here), null, 'own subdomain');
+  assert.equal(externalHost('https://mysite.com.evil.org', here), 'mysite.com.evil.org', 'a lookalike is external');
+  assert.equal(externalHost('https://notmysite.com', here), 'notmysite.com');
+  assert.equal(externalHost('#popups-offer', here), null);
+});
+
+test('externalHost: only http(s) links; mailto, tel and javascript never ask', () => {
+  const here = 'https://mysite.com/';
+  for (const href of ['mailto:a@b.c', 'tel:+123', 'javascript:void(0)', 'ftp://other.org/f', 'data:text/html,x']) {
+    assert.equal(externalHost(href, here), null, href);
+  }
+  assert.equal(externalHost('http://[::1', here), null, 'invalid URL');
+});
+
+test('externalHost: sites that never ask, with their subdomains', () => {
+  const here = 'https://mysite.com/';
+  const allow = ['partner.com', ''];
+  assert.equal(externalHost('https://partner.com/x', here, allow), null);
+  assert.equal(externalHost('https://shop.partner.com/x', here, allow), null);
+  assert.equal(externalHost('https://www.partner.com', here, allow), null);
+  assert.equal(externalHost('https://notpartner.com', here, allow), 'notpartner.com');
+});
+
+test('plainClick: modifier keys and other buttons are left to the browser', () => {
+  const click = (over = {}) => ({ button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, ...over });
+  assert.equal(plainClick(click()), true);
+  for (const over of [{ button: 1 }, { metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { altKey: true }]) {
+    assert.equal(plainClick(click(over)), false, JSON.stringify(over));
+  }
+});
