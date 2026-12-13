@@ -48,6 +48,10 @@ $scenarios = [
     'click' => [$host,
         $html('<button type="button" class="open-offer uk-button uk-button-primary">Open offer</button> <a href="#popups-offer" class="key-link">Key link</a> <button type="button" data-popups-open="popups-offer" class="data-open">Data open</button>'),
         $popup(['title' => 'Click offer', 'trigger' => 'click', 'selector' => '.open-offer', 'popup_key' => 'offer'], [$headline('E2E-CLICK-CONTENT')]),
+        // Two popups with the same name and no key: the second gets "-2" (UniqueKeys).
+        $html('<a href="#popups-same-name" class="same-1">Same 1</a> <a href="#popups-same-name-2" class="same-2">Same 2</a>'),
+        $popup(['title' => 'Same name', 'trigger' => 'click'], [$headline('E2E-SAME-ONE')]),
+        $popup(['title' => 'Same name', 'trigger' => 'click'], [$headline('E2E-SAME-TWO')]),
     ],
     'bar' => [$host,
         $html('<button type="button" class="page-button">Page button</button>'),

@@ -137,6 +137,8 @@ drops the `https://` referrer the source check sends. Both fixtures overwrite th
 page/article, and `cleanup` deletes the Joomla one: back them up first on a site that has its own.
 Result 2026-12-12 (0.5.0-dev, Horizon starters, YOOtheme 5.0.58): WordPress 110/110, Joomla 113/113
 (with the picked category vs same-slug tag scenario).
+Result 2026-12-13 (0.5.1-dev, same stacks): WordPress 111/111, Joomla 114/114, with the click page's
+two popups named "Same name" (the second opens from `#popups-same-name-2`).
 
 ## Against a static export (Bifrost)
 
