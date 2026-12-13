@@ -15,6 +15,7 @@ triggers, frequency caps and accessible defaults. Open source (MIT).
 | Layouts: modal (small / default / large / expand), **fullscreen**, bar top / bottom, **slide-in** bottom right / left (bars and slide-ins are non-modal and keep focus on the page) | |
 | Triggers: load, delay (waits for a visible tab), scroll %, click selector, `#key` links, `[data-popups-open]`, **exit intent** (top edge; touch: fast scroll up after reading 30 %), **element visible**, **inactivity**, **page event** (e.g. `wpcf7mailsent`, Form Bridge `bfforms:sent`) | WP Rocket (commercial): not tested; the free plugins that rewrite HTML/JS are, see below |
 | Frequency: every view, once per session, don't show again for N days, stop after `[data-popups-convert]` | |
+| **External link warning** (unreleased): Opens "When a link to another site is clicked": asks before the visitor leaves for another domain, with Continue / Stay buttons, sites that never ask and an optional selector | |
 | **0.7 (developers)**: JavaScript API `window.BuilderPopups` (open, close, isOpen, keys), a server-side hook to hide a popup (WordPress filter `builder_popups_show`, Joomla event `onBuilderPopupsShow`), and consent banners from Complianz, CookieYes or the site's own tool. See [For developers](#for-developers) | |
 | **0.6**: days of the week and hours (site time zone, across midnight), "Then open" another popup on close or after a conversion, "Close by itself after N seconds" (pauses under the pointer), opens on hover, `?popup=key` links, sound and video stop when a popup closes | |
 | **Builder (0.5)**: "Opens" says how the popup opens (a click on a link or button, or by itself: load, delay, scroll, exit intent, element visible, inactivity, page event) with help per choice; only the settings that choice uses are shown; the popup's name is shown in the builder's tree; the card has "Copy link", the schedule with the site's time zone, and a note when site-wide popups can open by themselves on the same page; less common rules sit behind "Show advanced targeting" | |
@@ -102,6 +103,8 @@ To build from source instead: `bin/build.sh all <version>` writes both zips to `
   dialog is then appended to `<body>`.
 - `script[type="application/json"][data-popups-config]` carries behaviour only (no content).
 - Inside a popup: `[data-popups-close]` closes it, `[data-popups-convert]` records a conversion.
+  In an external link warning, `[data-popups-continue]` follows the link and
+  `[data-popups-destination]` shows the site it goes to.
 - Anywhere on the page: a link to `#<key>` (also `/this-page#<key>` or the page's full URL) or
   `[data-popups-open="<key>"]` opens it; `/page#<key>` opens it when that page loads. The key is
   `popups-<slug>` of "Popup key" (Advanced tab) or, when that is empty, of the popup's name

@@ -79,7 +79,7 @@ it('slugs a custom popup key', function () {
 it('exposes only behaviour in the browser config', function () {
     $config = PopupSettings::fromProps(['title' => 'Secret title', 'content' => 'x'])->toConfig();
 
-    expect(array_keys($config))->toBe(['key', 'layout', 'modal', 'trigger', 'delay', 'scroll', 'selector', 'idle', 'event', 'frequency', 'days', 'backdropClose', 'devices', 'start', 'end', 'analytics', 'countries', 'priority', 'skipIfShown', 'mobileSafe', 'test', 'weight', 'sources', 'autoClose', 'week', 'chain', 'chainOn'])
+    expect(array_keys($config))->toBe(['key', 'layout', 'modal', 'trigger', 'delay', 'scroll', 'selector', 'idle', 'event', 'frequency', 'days', 'backdropClose', 'devices', 'start', 'end', 'analytics', 'countries', 'priority', 'skipIfShown', 'mobileSafe', 'test', 'weight', 'sources', 'autoClose', 'week', 'chain', 'chainOn', 'external'])
         ->and(json_encode($config))->not->toContain('Secret title');
 });
 
@@ -391,4 +391,26 @@ it('treats an empty or full week and bad times as no weekly limit', function () 
         ->and(PopupSettings::fromProps(['chain' => 'popups-thanks-2'])->chain)->toBe('popups-thanks-2')
         ->and(PopupSettings::fromProps(['chain_on' => 'open', 'auto_close' => -3])->toConfig())
         ->toMatchArray(['chainOn' => 'close', 'autoClose' => 0, 'chain' => '']);
+});
+
+it('reads the external link warning only for that trigger', function () {
+    $config = PopupSettings::fromProps([
+        'title' => 'Leaving',
+        'trigger' => 'external',
+        'external_allow' => "https://www.Partner.com/shop\nshop.example.org, not a host\n\nwww.partner.com\nbad_host.com\nlocalhost",
+        'external_continue' => ' Go on ',
+    ])->toConfig();
+
+    expect($config['trigger'])->toBe('external')
+        ->and($config['frequency'])->toBe('session')
+        ->and($config['external'])->toBe(['allow' => ['partner.com', 'shop.example.org'], 'continue' => 'Go on', 'stay' => ''])
+        ->and(PopupSettings::fromProps(['trigger' => 'delay', 'external_allow' => 'partner.com'])->toConfig()['external'])->toBeNull();
+});
+
+it('caps the external allow list and the button texts', function () {
+    $many = implode("\n", array_map(static fn(int $i): string => "site{$i}.com", range(1, 80)));
+    $settings = PopupSettings::fromProps(['trigger' => 'external', 'external_allow' => $many, 'external_stay' => str_repeat('é', 200)]);
+
+    expect($settings->externalAllow)->toHaveCount(50)
+        ->and(mb_strlen($settings->externalStay))->toBe(80);
 });

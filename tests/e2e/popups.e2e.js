@@ -159,6 +159,58 @@ async (page) => {
   check('consent (site manager): no functional consent → remembered for the session only', await api(() =>
     sessionStorage.getItem('popups-consent-wait') === '1' && localStorage.getItem('popups-consent-wait') === null));
 
+  // --- external link warning ---------------------------------------------------------------------
+  // Leaving the sandbox is answered by Playwright itself: nothing goes to the internet.
+  await page.context().route(/^https?:\/\/([^/]*\.)?(example\.org|example\.net|partner\.test)\//, (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: '<title>away</title><p>away</p>' }));
+  const external = url('external');
+  await fresh('external');
+  await page.waitForTimeout(500);
+  await page.click('.x-out');
+  check('external: a link to another site asks first', await waitOpen('Leaving', 2000));
+  check('external: … and the page stays', page.url() === external, page.url());
+  check('external: the destination is shown', await page.evaluate(() =>
+    document.querySelector('dialog[open] [data-popups-destination]')?.textContent === 'example.org'));
+  check('external: default buttons with the host', await page.evaluate(() => {
+    const d = document.querySelector('dialog[open]');
+    return d.querySelector('[data-popups-continue]')?.textContent === 'Continue to example.org'
+      && d.querySelector('.popups-dialog__actions [data-popups-close]')?.textContent === 'Stay on this site';
+  }));
+  await page.click('dialog[open] .popups-dialog__actions [data-popups-close]');
+  await page.waitForTimeout(200);
+  check('external: "Stay" closes and keeps the visitor here', (await openDialogs()).length === 0 && page.url() === external);
+  await page.click('.x-out');
+  await waitOpen('Leaving', 2000);
+  await Promise.all([page.waitForURL('https://example.org/leave', { timeout: 5000 }).catch(() => {}), page.click('dialog[open] [data-popups-continue]')]);
+  check('external: "Continue" follows the link', page.url() === 'https://example.org/leave', page.url());
+  await page.goto(external);
+  await page.waitForTimeout(500);
+  await page.click('.x-blank');
+  await waitOpen('Leaving', 2000);
+  const [tab] = await Promise.all([
+    page.context().waitForEvent('page', { timeout: 5000 }).catch(() => null),
+    page.click('dialog[open] [data-popups-continue]'),
+  ]);
+  check('external: a target=_blank link continues in a new tab', tab !== null && tab.url().startsWith('https://example.net/new'), tab?.url() ?? 'no tab');
+  check('external: … the site stays open in this one', page.url() === external);
+  check('external: … opened without access to this page (noopener)', tab ? await tab.evaluate(() => window.opener === null) : false);
+  await tab?.close();
+  const partnerNav = page.waitForURL(/partner\.test/, { timeout: 5000 }).then(() => true, () => false);
+  await page.click('.x-partner');
+  check('external: a site in "never ask" is followed at once', await partnerNav);
+  await page.goto(external);
+  await page.waitForTimeout(500);
+  await page.evaluate(() => document.querySelector('.x-mail').addEventListener('click', (e) => e.preventDefault()));
+  await page.click('.x-mail');
+  check('external: mailto links never ask', (await openDialogs()).length === 0);
+  const [ctrlTab] = await Promise.all([
+    page.context().waitForEvent('page', { timeout: 3000 }).catch(() => null),
+    page.click('.x-out', { modifiers: ['ControlOrMeta'] }),
+  ]);
+  check('external: Ctrl/Cmd+click is left to the browser', (await openDialogs()).length === 0 && page.url() === external);
+  await ctrlTab?.close();
+  await page.context().unroute(/^https?:\/\/([^/]*\.)?(example\.org|example\.net|partner\.test)\//);
+
   // --- bar: non-modal, page stays usable -----------------------------------------------------
   await fresh('bar');
   check('bar: opens on load', await waitOpen('Cookie-free notice', 2000));
