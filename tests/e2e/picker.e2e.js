@@ -70,6 +70,16 @@ async (page) => {
   check('route: groups carry their parents and id', !isJoomla || roles.some((o) => o.text.includes(' › ') && /^#\d+$/.test(o.hint ?? '')), JSON.stringify(roles[0]));
   check('route: unknown source answers nothing', (await ask({ source: 'users', search: '' })).options.length === 0);
   check('route: malformed picked is ignored', Array.isArray((await ask({ source: 'roles', search: '', picked: '{bad' })).options));
+  // Menu items (Joomla only; WordPress has no menu rules and answers nothing).
+  const menu = (await ask({ source: 'menu', search: '' })).options;
+  if (isJoomla) {
+    check('route: menu items, grouped by menu, valued by id', menu.length > 0 && menu.every((o) => /^\d+$/.test(o.value) && o.hint === `#${o.value}` && (o.group ?? '') !== ''), JSON.stringify(menu.slice(0, 2)));
+    const one = menu[0]?.value;
+    const back = await askNames({ source: 'menu', search: '', picked: [one] });
+    check('route: a picked menu item comes back by its id', back.json.options.length === 1 && back.json.options[0].value === one, JSON.stringify(back.json));
+  } else {
+    check('route: WordPress has no menu item source', menu.length === 0, JSON.stringify(menu.slice(0, 1)));
+  }
   const terms = (await ask({ source: 'terms', search: '' })).options;
   check('route: terms are stored as unique values (taxonomy:slug / category:<id>)', terms.length > 0 && terms.every((o) => /^[a-z0-9_-]+:[^:]+$/.test(o.value)), JSON.stringify(terms.slice(0, 2)));
 

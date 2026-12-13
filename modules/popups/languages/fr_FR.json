@@ -27,7 +27,6 @@
     "Hide on URLs": "Masquer sur les URL",
     "Wins over \"Show on\".": "Prioritaire sur « Afficher sur les URL ».",
     "Show on menu items": "Afficher sur les éléments de menu",
-    "Optional. Only on pages of these menu items. Ctrl/Cmd-click to pick several.": "Facultatif. Seulement sur les pages de ces éléments de menu. Ctrl/Cmd-clic pour en choisir plusieurs.",
     "Hide on menu items": "Masquer sur les éléments de menu",
     "Optional. Wins over \"Show on menu items\".": "Facultatif. Prioritaire sur « Afficher sur les éléments de menu ».",
     "Devices": "Appareils",
@@ -150,5 +149,8 @@
     "Show advanced targeting": "Afficher le ciblage avancé",
     "Content types, categories and tags, traffic sources and countries. A rule that is set always stays visible.": "Types de contenu, catégories et étiquettes, sources de trafic et pays. Une règle définie reste toujours visible.",
     "The popup shows only where every rule you set allows it. Inside one rule, one match is enough, and \"Hide\" always wins over \"Show\".": "Le pop-up s'affiche seulement là où chaque règle définie le permet. Dans une règle, une seule correspondance suffit, et « Masquer » l'emporte toujours sur « Afficher ».",
-    "The popup shows only where every rule you set allows it. Inside one rule, one match is enough, and \"Hide\" always wins over \"Show\". Exception: for \"Show on pages\" and \"Show on URLs\", either one is enough.": "Le pop-up s'affiche seulement là où chaque règle définie le permet. Dans une règle, une seule correspondance suffit, et « Masquer » l'emporte toujours sur « Afficher ». Exception : pour « Afficher sur les pages » et « Afficher sur les URL », l'une des deux suffit."
+    "The popup shows only where every rule you set allows it. Inside one rule, one match is enough, and \"Hide\" always wins over \"Show\". Exception: for \"Show on pages\" and \"Show on URLs\", either one is enough.": "Le pop-up s'affiche seulement là où chaque règle définie le permet. Dans une règle, une seule correspondance suffit, et « Masquer » l'emporte toujours sur « Afficher ». Exception : pour « Afficher sur les pages » et « Afficher sur les URL », l'une des deux suffit.",
+    "Optional. Only on pages of these menu items.": "Facultatif. Seulement sur les pages de ces éléments de menu.",
+    "1 site-wide popup can also open by itself on this page. Only one popup shows at a time: while it is open, this one waits its turn.": "1 pop-up de tout le site peut aussi s'ouvrir tout seul sur cette page. Un seul pop-up s'affiche à la fois : tant qu'il est ouvert, celui-ci attend son tour.",
+    "%count% site-wide popups can also open by themselves on this page. Only one popup shows at a time: while one is open, this one waits its turn.": "%count% pop-ups de tout le site peuvent aussi s'ouvrir tout seuls sur cette page. Un seul pop-up s'affiche à la fois : tant qu'un autre est ouvert, celui-ci attend son tour."
 }

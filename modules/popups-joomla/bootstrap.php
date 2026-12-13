@@ -31,6 +31,7 @@ return [
 
     'services' => [
         SiteArticle::class => fn(): SiteArticle => new SiteArticle(),
+        \Popups\SiteContent::class => fn(SiteArticle $article): \Popups\SiteContent => new JoomlaSiteContent($article),
         AdminPage::class => fn(SiteArticle $article): AdminPage => new AdminPage($article),
         RenderSitePopups::class => fn(SiteArticle $article, Builder $builder, Config $config): RenderSitePopups => new RenderSitePopups($article, $builder, $config),
     ],

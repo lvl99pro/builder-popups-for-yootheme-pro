@@ -27,6 +27,7 @@ return [
 
     'services' => [
         SitePage::class => fn(): SitePage => new SitePage(),
+        \Popups\SiteContent::class => fn(SitePage $page): \Popups\SiteContent => new WordPressSiteContent($page),
         AdminPage::class => fn(SitePage $page): AdminPage => new AdminPage($page),
         RenderSitePopups::class => fn(SitePage $page, Builder $builder, Config $config): RenderSitePopups => new RenderSitePopups($page, $builder, $config),
     ],

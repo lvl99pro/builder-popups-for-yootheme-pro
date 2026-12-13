@@ -27,7 +27,6 @@
     "Hide on URLs": "Auf URLs ausblenden",
     "Wins over \"Show on\".": "Hat Vorrang vor „Auf URLs anzeigen“.",
     "Show on menu items": "Auf Menüeinträgen anzeigen",
-    "Optional. Only on pages of these menu items. Ctrl/Cmd-click to pick several.": "Optional. Nur auf Seiten dieser Menüeinträge. Strg/Cmd-Klick wählt mehrere.",
     "Hide on menu items": "Auf Menüeinträgen ausblenden",
     "Optional. Wins over \"Show on menu items\".": "Optional. Hat Vorrang vor „Auf Menüeinträgen anzeigen“.",
     "Devices": "Geräte",
@@ -150,5 +149,8 @@
     "Show advanced targeting": "Erweiterte Ausrichtung anzeigen",
     "Content types, categories and tags, traffic sources and countries. A rule that is set always stays visible.": "Inhaltstypen, Kategorien und Schlagwörter, Besucherquellen und Länder. Eine gesetzte Regel bleibt immer sichtbar.",
     "The popup shows only where every rule you set allows it. Inside one rule, one match is enough, and \"Hide\" always wins over \"Show\".": "Das Popup erscheint nur dort, wo jede gesetzte Regel es erlaubt. Innerhalb einer Regel reicht ein Treffer, und „Ausblenden“ gewinnt immer gegen „Anzeigen“.",
-    "The popup shows only where every rule you set allows it. Inside one rule, one match is enough, and \"Hide\" always wins over \"Show\". Exception: for \"Show on pages\" and \"Show on URLs\", either one is enough.": "Das Popup erscheint nur dort, wo jede gesetzte Regel es erlaubt. Innerhalb einer Regel reicht ein Treffer, und „Ausblenden“ gewinnt immer gegen „Anzeigen“. Ausnahme: Bei „Auf Seiten anzeigen“ und „Auf URLs anzeigen“ reicht eine der beiden."
+    "The popup shows only where every rule you set allows it. Inside one rule, one match is enough, and \"Hide\" always wins over \"Show\". Exception: for \"Show on pages\" and \"Show on URLs\", either one is enough.": "Das Popup erscheint nur dort, wo jede gesetzte Regel es erlaubt. Innerhalb einer Regel reicht ein Treffer, und „Ausblenden“ gewinnt immer gegen „Anzeigen“. Ausnahme: Bei „Auf Seiten anzeigen“ und „Auf URLs anzeigen“ reicht eine der beiden.",
+    "Optional. Only on pages of these menu items.": "Optional. Nur auf Seiten dieser Menüeinträge.",
+    "1 site-wide popup can also open by itself on this page. Only one popup shows at a time: while it is open, this one waits its turn.": "1 websiteweites Popup kann sich auf dieser Seite ebenfalls von selbst öffnen. Es wird immer nur ein Popup angezeigt: Solange es offen ist, wartet dieses hier.",
+    "%count% site-wide popups can also open by themselves on this page. Only one popup shows at a time: while one is open, this one waits its turn.": "%count% websiteweite Popups können sich auf dieser Seite ebenfalls von selbst öffnen. Es wird immer nur ein Popup angezeigt: Solange eines offen ist, wartet dieses hier."
 }

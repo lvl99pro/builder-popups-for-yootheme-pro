@@ -27,7 +27,6 @@
     "Hide on URLs": "Ocultar nas URLs",
     "Wins over \"Show on\".": "Vence \"Mostrar nas URLs\".",
     "Show on menu items": "Mostrar nos itens de menu",
-    "Optional. Only on pages of these menu items. Ctrl/Cmd-click to pick several.": "Opcional. Só nas páginas destes itens de menu. Ctrl/Cmd + clique para escolher vários.",
     "Hide on menu items": "Ocultar nos itens de menu",
     "Optional. Wins over \"Show on menu items\".": "Opcional. Vence \"Mostrar nos itens de menu\".",
     "Devices": "Dispositivos",
@@ -150,5 +149,8 @@
     "Show advanced targeting": "Mostrar segmentação avançada",
     "Content types, categories and tags, traffic sources and countries. A rule that is set always stays visible.": "Tipos de conteúdo, categorias e tags, origens de tráfego e países. Uma regra preenchida continua sempre visível.",
     "The popup shows only where every rule you set allows it. Inside one rule, one match is enough, and \"Hide\" always wins over \"Show\".": "O pop-up aparece só onde todas as regras preenchidas permitem. Dentro de uma regra, basta um item bater, e \"Ocultar\" sempre vence \"Mostrar\".",
-    "The popup shows only where every rule you set allows it. Inside one rule, one match is enough, and \"Hide\" always wins over \"Show\". Exception: for \"Show on pages\" and \"Show on URLs\", either one is enough.": "O pop-up aparece só onde todas as regras preenchidas permitem. Dentro de uma regra, basta um item bater, e \"Ocultar\" sempre vence \"Mostrar\". Exceção: em \"Mostrar nas páginas\" e \"Mostrar nas URLs\", basta uma das duas."
+    "The popup shows only where every rule you set allows it. Inside one rule, one match is enough, and \"Hide\" always wins over \"Show\". Exception: for \"Show on pages\" and \"Show on URLs\", either one is enough.": "O pop-up aparece só onde todas as regras preenchidas permitem. Dentro de uma regra, basta um item bater, e \"Ocultar\" sempre vence \"Mostrar\". Exceção: em \"Mostrar nas páginas\" e \"Mostrar nas URLs\", basta uma das duas.",
+    "Optional. Only on pages of these menu items.": "Opcional. Só nas páginas destes itens de menu.",
+    "1 site-wide popup can also open by itself on this page. Only one popup shows at a time: while it is open, this one waits its turn.": "1 pop-up do site todo também pode abrir sozinho nesta página. Só um pop-up aparece por vez: enquanto ele estiver aberto, este espera a vez.",
+    "%count% site-wide popups can also open by themselves on this page. Only one popup shows at a time: while one is open, this one waits its turn.": "%count% pop-ups do site todo também podem abrir sozinhos nesta página. Só um pop-up aparece por vez: enquanto um estiver aberto, este espera a vez."
 }

@@ -11,7 +11,12 @@
 use Popups\I18n;
 use Popups\Json;
 use Popups\PopupSettings;
+use Popups\Page;
+use Popups\SiteContent;
 use Popups\SiteTimezone;
+use Popups\SiteWideNotice;
+use Popups\UrlRules;
+use Popups\Visitor;
 
 use function YOOtheme\app;
 
@@ -81,6 +86,31 @@ $meta = '<div class="uk-flex uk-flex-between uk-flex-middle uk-margin-small-bott
         $escape(I18n::t('Copy link')),
     )
     . '</div>';
+
+// Site-wide popups are not rendered in the customizer, so only the server can tell that some of
+// them may open first on this page (one modal at a time).
+$config = $settings->toConfig();
+if ($config['modal'] && $config['trigger'] !== 'click' && empty($props['popups_nested'])) {
+    try {
+        $competing = SiteWideNotice::competing(
+            app(SiteContent::class)->forPreview(),
+            UrlRules::pathFromRequestUri((string) ($_SERVER['REQUEST_URI'] ?? '/')),
+            time(),
+            Visitor::menuItem(),
+            Page::current(),
+            SiteTimezone::get(),
+        );
+    } catch (\Throwable) {
+        $competing = 0; // no adapter (tests) or unreadable layout: say nothing
+    }
+
+    if ($competing > 0) {
+        $note = $competing === 1
+            ? I18n::t('1 site-wide popup can also open by itself on this page. Only one popup shows at a time: while it is open, this one waits its turn.')
+            : I18n::t('%count% site-wide popups can also open by themselves on this page. Only one popup shows at a time: while one is open, this one waits its turn.', ['%count%' => $competing]);
+        $meta .= '<div class="uk-alert uk-alert-primary popups-preview__site-wide">' . $escape($note) . '</div>';
+    }
+}
 
 if (!empty($props['popups_nested'])) {
     $meta .= '<div class="uk-alert uk-alert-warning">' . $escape(I18n::t('A popup inside another popup is not shown on the site. Move it out of this popup.')) . '</div>';

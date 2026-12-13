@@ -76,7 +76,10 @@ On WordPress the suite also opens the Popup element through the builder tree (fi
 "Popups e2e Delay") and checks its panel: "Popup name", "Opens" with only the delay field, Devices
 in Settings, and empty advanced rules hidden until "Show advanced targeting" (ticked, never saved).
 
-Results on the Horizon demo stacks (YOOtheme Pro 5.0.58), 2026-12-12: WordPress 47/47, Joomla 36/36
+Menu items (`source=menu`): on Joomla grouped by menu, valued by id, a pick found again by id; on
+WordPress the source answers nothing.
+
+Results on the Horizon demo stacks (YOOtheme Pro 5.0.58), 2026-12-12: WordPress 48/48, Joomla 38/38
 with 2 skipped (no fixture page in this suite: "Copy link" and the builder panel). "Copy link" on a preview card is checked on WordPress
 (customizer opened on the fixture page "Popups e2e Delay", clipboard read back); on Joomla this
 suite has no fixture page, so it prints `SKIP` and does not count it. `run.sh` shows a result with

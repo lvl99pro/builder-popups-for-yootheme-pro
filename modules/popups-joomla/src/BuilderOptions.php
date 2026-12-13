@@ -68,6 +68,7 @@ final class BuilderOptions
             'terms' => self::terms($db, $search, $picked),
             'languages' => self::languages($db),
             'roles' => self::roles($db),
+            'menu' => self::menu($db, $search, $picked),
             default => [],
         };
     }
@@ -170,6 +171,73 @@ final class BuilderOptions
         }
 
         return $groups;
+    }
+
+    /**
+     * Site menu items, one group per menu, each as its parents' path (nested set, like
+     * categories). Values are menu item ids, as the menu rules compare them.
+     *
+     * @param list<string> $picked
+     *
+     * @return list<array{label: string, options: list<array{text: string, value: string, hint: string}>}>
+     */
+    private static function menu(DatabaseInterface $db, string $search, array $picked): array
+    {
+        $site = 0;
+        $published = 1;
+        $like = '%' . addcslashes($search, '%_\\') . '%';
+        $query = static function () use ($db, &$site, &$published) {
+            return $db->createQuery()
+                ->select($db->quoteName(['id', 'title', 'lft', 'rgt', 'menutype']))
+                ->from($db->quoteName('#__menu'))
+                ->where($db->quoteName('client_id') . ' = :site')
+                ->where($db->quoteName('published') . ' = :published')
+                ->where($db->quoteName('level') . ' > 0')
+                ->bind(':site', $site, ParameterType::INTEGER)
+                ->bind(':published', $published, ParameterType::INTEGER)
+                ->order($db->quoteName('lft') . ' ASC');
+        };
+
+        $ids = array_map('intval', array_values(array_filter($picked, 'ctype_digit')));
+        $rows = $ids === [] ? [] : $db->setQuery($query()->whereIn($db->quoteName('id'), $ids))->loadObjectList();
+        if ($picked === [] || $search !== '') {
+            $found = $query();
+            if ($search !== '') {
+                $found->where('(' . $db->quoteName('title') . ' LIKE :search OR ' . $db->quoteName('alias') . ' LIKE :search2)')
+                    ->bind(':search', $like)
+                    ->bind(':search2', $like);
+            }
+            $rows = [...$rows, ...$db->setQuery($found, 0, self::LIMIT + 1)->loadObjectList()];
+        }
+
+        $menus = [];
+        $types = $db->createQuery()
+            ->select($db->quoteName(['menutype', 'title']))
+            ->from($db->quoteName('#__menu_types'))
+            ->where($db->quoteName('client_id') . ' = :site2')
+            ->bind(':site2', $site, ParameterType::INTEGER);
+        foreach ($db->setQuery($types)->loadObjectList() as $type) {
+            $menus[(string) $type->menutype] = (string) $type->title;
+        }
+
+        $parents = self::parents($db, '#__menu', $rows);
+        $groups = [];
+        foreach ($rows as $row) {
+            $id = (int) ($row->id ?? 0);
+            $menu = (string) ($row->menutype ?? '');
+            $groups[$menu][(string) $id] = [
+                'text' => implode(' › ', [...($parents[$id] ?? []), (string) ($row->title ?? '')]),
+                'value' => (string) $id,
+                'hint' => '#' . $id,
+            ];
+        }
+
+        $out = [];
+        foreach ($groups as $menu => $options) {
+            $out[] = ['label' => $menus[$menu] ?? $menu, 'options' => array_values($options)];
+        }
+
+        return $out;
     }
 
     /**

@@ -12,18 +12,8 @@ use Popups\SiteTimezone;
 use Popups\UrlRules;
 use Popups\Visitor;
 
-// Joomla menu item pickers: multi-selects fed by the customizer's own menu data (the same helpers
-// YOOtheme's Menu element uses), every menu's items as "Menu › Item". Joomla only: the helpers do
-// not exist on WordPress, so the fields are left out there.
+// Joomla only: WordPress has no menu item rules (pages and URLs cover it).
 $isJoomla = class_exists(\Joomla\CMS\Factory::class);
-$menuItems = [
-    'type' => 'select',
-    'default' => [],
-    'options' => [[
-        'evaluate' => "yootheme.customizer.menu.menusSelect().flatMap((menu) => yootheme.customizer.menu.itemsSelect(menu.value).map((item) => ({ value: item.value, text: menu.text + ' › ' + item.text })))",
-    ]],
-    'attrs' => ['multiple' => true, 'class' => 'uk-height-small'],
-];
 
 // Pick lists (0.5): field type `popups-picker` (assets/picker.js), a searchable multi-select that
 // asks the CMS adapter (route popups/options, BuilderOptions) while the editor types. The value is a
@@ -321,12 +311,12 @@ return [
         ...($isJoomla ? [
             'menu_show' => [
                 'label' => 'Show on menu items',
-                'description' => 'Optional. Only on pages of these menu items. Ctrl/Cmd-click to pick several.',
-            ] + $menuItems,
+                'description' => 'Optional. Only on pages of these menu items.',
+            ] + $pick('menu'),
             'menu_hide' => [
                 'label' => 'Hide on menu items',
                 'description' => 'Optional. Wins over "Show on menu items".',
-            ] + $menuItems,
+            ] + $pick('menu'),
         ] : []),
         'types_show_list' => $advanced('types_show_list', true) + [
             'label' => 'Show on content types',

@@ -16,7 +16,7 @@ namespace Popups;
  */
 final class OptionSearch
 {
-    public const SOURCES = ['pages', 'types', 'terms', 'languages', 'roles'];
+    public const SOURCES = ['pages', 'types', 'terms', 'languages', 'roles', 'menu'];
 
     /** Matches per answer. Adapters fetch LIMIT + 1 so that `more` can be told. */
     public const LIMIT = 50;

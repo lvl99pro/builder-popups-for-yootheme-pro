@@ -27,7 +27,6 @@
     "Hide on URLs": "Ocultar en URL",
     "Wins over \"Show on\".": "Prevalece sobre «Mostrar en URL».",
     "Show on menu items": "Mostrar en elementos de menú",
-    "Optional. Only on pages of these menu items. Ctrl/Cmd-click to pick several.": "Opcional. Solo en páginas de estos elementos de menú. Ctrl/Cmd-clic para elegir varios.",
     "Hide on menu items": "Ocultar en elementos de menú",
     "Optional. Wins over \"Show on menu items\".": "Opcional. Prevalece sobre «Mostrar en elementos de menú».",
     "Devices": "Dispositivos",
@@ -150,5 +149,8 @@
     "Show advanced targeting": "Mostrar segmentación avanzada",
     "Content types, categories and tags, traffic sources and countries. A rule that is set always stays visible.": "Tipos de contenido, categorías y etiquetas, fuentes de tráfico y países. Una regla configurada siempre queda visible.",
     "The popup shows only where every rule you set allows it. Inside one rule, one match is enough, and \"Hide\" always wins over \"Show\".": "La ventana emergente aparece solo donde todas las reglas configuradas lo permiten. Dentro de una regla basta con una coincidencia, y «Ocultar» siempre gana a «Mostrar».",
-    "The popup shows only where every rule you set allows it. Inside one rule, one match is enough, and \"Hide\" always wins over \"Show\". Exception: for \"Show on pages\" and \"Show on URLs\", either one is enough.": "La ventana emergente aparece solo donde todas las reglas configuradas lo permiten. Dentro de una regla basta con una coincidencia, y «Ocultar» siempre gana a «Mostrar». Excepción: con «Mostrar en páginas» y «Mostrar en URL», basta con una de las dos."
+    "The popup shows only where every rule you set allows it. Inside one rule, one match is enough, and \"Hide\" always wins over \"Show\". Exception: for \"Show on pages\" and \"Show on URLs\", either one is enough.": "La ventana emergente aparece solo donde todas las reglas configuradas lo permiten. Dentro de una regla basta con una coincidencia, y «Ocultar» siempre gana a «Mostrar». Excepción: con «Mostrar en páginas» y «Mostrar en URL», basta con una de las dos.",
+    "Optional. Only on pages of these menu items.": "Opcional. Solo en páginas de estos elementos de menú.",
+    "1 site-wide popup can also open by itself on this page. Only one popup shows at a time: while it is open, this one waits its turn.": "1 ventana emergente de todo el sitio también puede abrirse sola en esta página. Solo se muestra una a la vez: mientras esté abierta, esta espera su turno.",
+    "%count% site-wide popups can also open by themselves on this page. Only one popup shows at a time: while one is open, this one waits its turn.": "%count% ventanas emergentes de todo el sitio también pueden abrirse solas en esta página. Solo se muestra una a la vez: mientras una esté abierta, esta espera su turno."
 }

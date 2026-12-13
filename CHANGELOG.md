@@ -24,6 +24,10 @@ All notable changes to this project are documented here. Versions follow [Semant
 - **"Copy link"** on each popup's card in the customizer preview copies the popup's link
   (`#popups-…`) to paste into a button, image or menu item. On a site without https (other than
   localhost) the browser refuses the clipboard; the link is then selected, ready for Ctrl/Cmd+C.
+- **Site-wide popups ahead in the queue:** in the customizer, the card of a popup that opens by
+  itself as a modal says how many site-wide popups can also open by themselves on that page
+  ("1 site-wide popup can also open by itself on this page… this one waits its turn"). Worked out
+  on the server from the site-wide popups' own rules, as a visitor who is not logged in.
 - **Telling items apart:** every result and pick shows its id in faded text before the name
   (`#42 About`), and nested pages, categories, tags and Joomla user groups show their path
   (`Company › About`), so two pages with the same title are no longer indistinguishable.
@@ -55,6 +59,9 @@ All notable changes to this project are documented here. Versions follow [Semant
   text (the exit-intent explanation no longer shows for every trigger). **Devices** moved from
   Rules to Settings, next to "Opens", and says that a click opens the popup on any device;
   Devices and Frequency are hidden for click-only popups, where they never applied.
+- **Joomla: "Show/Hide on menu items" are pick lists too:** searchable, grouped by menu, each item
+  with its parents' path and id; no more Ctrl/Cmd-click in a long list. Saved choices keep
+  working (same values).
 - **Joomla: the plugin is enabled when first installed.** Joomla installs plugins disabled and
   nothing said so; updates keep whatever the site chose.
 - **Joomla: "Manage site-wide popups" no longer leaves the plugin locked** (checked out) when the
