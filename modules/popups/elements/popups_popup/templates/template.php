@@ -15,6 +15,7 @@ use Popups\Page;
 use Popups\SiteContent;
 use Popups\SiteTimezone;
 use Popups\SiteWideNotice;
+use Popups\UniqueKeys;
 use Popups\UrlRules;
 use Popups\Visitor;
 
@@ -37,12 +38,16 @@ $close = $settings->closeButton
     : '';
 
 // Customizer: a unique key per render and no automatic trigger, so the preview never opens by
-// itself and two popups with the same settings never share a dialog.
+// itself and two popups with the same settings never share a dialog. Site: a second popup with a
+// key already used on the page gets "-2" (UniqueKeys), or the runtime would never open it; the
+// customizer renders elements one by one, so there the card warns instead (markDuplicateLinks).
 static $previews = 0;
-$key = $isCustomizer ? $settings->key . '-preview-' . ++$previews : $settings->key;
+$key = $isCustomizer
+    ? $settings->key . '-preview-' . ++$previews
+    : UniqueKeys::assign($settings->key, hash('sha256', json_encode($props, JSON_PARTIAL_OUTPUT_ON_ERROR) . $content));
 $config = $isCustomizer
     ? ['key' => $key, 'trigger' => 'click', 'selector' => '', 'frequency' => 'always', 'preview' => true] + $settings->toConfig()
-    : $settings->toConfig();
+    : ['key' => $key] + $settings->toConfig();
 
 $dialog = $this->el('dialog', [
     'class' => $classes,
@@ -78,7 +83,7 @@ $meta = '<div class="uk-flex uk-flex-between uk-flex-middle uk-margin-small-bott
     . '<div class="uk-text-meta uk-margin-small-bottom popups-preview__row">' . $escape(I18n::t('Link to open it:')) . ' '
     . sprintf(
         '<code class="popups-preview__link" data-popups-duplicate="%s" style="user-select: all; text-transform: none; letter-spacing: normal">#%s</code>',
-        $escape(I18n::t('Another popup on this page has the same link. Give this one a different name or popup key.')),
+        $escape(I18n::t('Another popup on this page has the same link. On the site this one gets a numbered link (#key-2), shown only there: give it a different name or popup key to choose its link.')),
         $escape($settings->key),
     )
     . sprintf(

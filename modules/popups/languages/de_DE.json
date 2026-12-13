@@ -88,7 +88,7 @@
     "Share": "Anteil",
     "Weight of this variation against the others of the test, 1–100. Equal weights split visitors evenly.": "Gewicht dieser Variante gegenüber den anderen des Tests, 1–100. Gleiche Gewichte teilen die Besucher gleichmäßig auf.",
     "Link to open it:": "Link zum Öffnen:",
-    "Another popup on this page has the same link. Give this one a different name or popup key.": "Ein anderes Popup auf dieser Seite hat denselben Link. Gib diesem einen anderen Namen oder Popup-Schlüssel.",
+    "Another popup on this page has the same link. On the site this one gets a numbered link (#key-2), shown only there: give it a different name or popup key to choose its link.": "Ein anderes Popup auf dieser Seite hat denselben Link. Auf der Website erhält dieses einen nummerierten Link (#schlüssel-2), der nur dort angezeigt wird: Gib ihm einen anderen Namen oder Popup-Schlüssel, um seinen Link selbst zu wählen.",
     "Typed in an older version, still applied together with the list above. Clear it to use only the list.": "In einer älteren Version eingegeben und weiterhin zusammen mit der Liste oben angewendet. Leere das Feld, um nur die Liste zu verwenden.",
     "Show on pages": "Auf Seiten anzeigen",
     "Optional. Only on these pages. Together with \"Show on URLs\", either one is enough.": "Optional. Nur auf diesen Seiten. Zusammen mit „Auf URLs anzeigen“ genügt eines von beiden.",

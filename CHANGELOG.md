@@ -4,6 +4,16 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-13
+
+### Fixed
+
+- **Two popups with the same name on one page both work.** They shared one key, and the site kept
+  only the first: the second never opened, with no message on the site. The second now gets a
+  numbered link and its own frequency counters (`#popups-newsletter-2`); the page's own popups
+  keep the plain link before the site-wide ones. The customizer card still warns and now says so:
+  give each popup its own name or "Popup key" to choose its link.
+
 ## [0.5.0] - 2026-12-13
 
 Upgrading from 0.4.x keeps every popup, its settings and its frequency counters: popup keys stay

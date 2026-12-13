@@ -56,6 +56,15 @@ async (page) => {
   check('click: data-popups-open opens', await waitOpen('Click offer', 2000));
   await page.mouse.click(5, 5);
   check('click: backdrop click closes', (await openDialogs()).length === 0);
+  const openText = () => page.evaluate(() => document.querySelector('dialog[open]')?.textContent ?? '');
+  await page.click('.same-1');
+  await waitOpen('Same name', 2000);
+  check('click: same name, first popup keeps the plain link', (await openText()).includes('E2E-SAME-ONE'));
+  await page.click('dialog[open] [data-popups-close]');
+  await page.click('.same-2');
+  await waitOpen('Same name', 2000);
+  check('click: same name, second popup opens with -2', (await openText()).includes('E2E-SAME-TWO'));
+  await page.click('dialog[open] [data-popups-close]');
 
   // --- bar: non-modal, page stays usable -----------------------------------------------------
   await fresh('bar');
