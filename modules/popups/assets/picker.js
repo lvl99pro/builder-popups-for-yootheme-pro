@@ -301,7 +301,7 @@ if (missingApi.length) {
                         : h('button', {
                               staticClass: 'uk-button uk-button-link uk-margin-xsmall-left',
                               style: { color: 'inherit', lineHeight: 'inherit', textTransform: 'none' },
-                              attrs: { type: 'button', 'aria-label': `${this.$t('Remove')}: ${text}`, 'data-popups-picker': 'remove' },
+                              attrs: { type: 'button', 'aria-label': `${this.$t('Remove item')}: ${text}`, 'data-popups-picker': 'remove' },
                               on: { click: () => this.remove(value) },
                           }, '×'),
                 ]);

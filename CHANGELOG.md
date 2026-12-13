@@ -21,6 +21,14 @@ All notable changes to this project are documented here. Versions follow [Semant
 - **`?popup=key` in the URL** opens the popup on arrival, like `#key`, for mail and ad tools that
   drop the `#`. The key works with or without its `popups-` prefix.
 
+### Fixed
+
+- **YOOtheme's own labels keep YOOtheme's translations.** The plugin's translations used some
+  labels YOOtheme translates too ("Layout", "Small", "Large", "Days"…), and in the customizer ours
+  replaced YOOtheme's everywhere (e.g. its "Layout" in Spanish and French). The Popup element now
+  uses its own labels: "Popup layout", "Centered window", "Narrow", "Wide", "Full width",
+  "Number of days". Saved popups are unchanged (only the labels changed).
+
 ### Changed
 
 - **Closing a popup stops its sound and video**: `<video>` and `<audio>` pause, YouTube and Vimeo

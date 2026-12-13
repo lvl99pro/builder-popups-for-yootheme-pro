@@ -47,6 +47,8 @@ return [
     'container' => true,
     'fragment' => true,
     'width' => 500,
+    // Labels never reuse a key YOOtheme translates itself ("Layout", "Small", "Days"…): ours would
+    // replace its translation everywhere in the customizer.
     'defaults' => [
         'layout' => 'modal',
         'width' => 'default',
@@ -123,10 +125,10 @@ return [
             'show' => 'title',
         ],
         'layout' => [
-            'label' => 'Layout',
+            'label' => 'Popup layout',
             'type' => 'select',
             'options' => [
-                'Modal' => 'modal',
+                'Centered window' => 'modal',
                 'Fullscreen' => 'fullscreen',
                 'Bar (bottom)' => 'bar-bottom',
                 'Bar (top)' => 'bar-top',
@@ -138,10 +140,10 @@ return [
             'label' => 'Width',
             'type' => 'select',
             'options' => [
-                'Small' => 'small',
+                'Narrow' => 'small',
                 'Default' => 'default',
-                'Large' => 'large',
-                'Expand' => 'expand',
+                'Wide' => 'large',
+                'Full width' => 'expand',
             ],
             'enable' => "layout == 'modal'",
         ],
@@ -235,7 +237,8 @@ return [
             'show' => "trigger != 'click'",
         ],
         'days' => [
-            'label' => 'Days',
+            // Not "Days": YOOtheme translates that key itself, and ours would replace its translation.
+            'label' => 'Number of days',
             'type' => 'number',
             'show' => "trigger != 'click' && frequency == 'days'",
         ],
