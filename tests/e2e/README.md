@@ -139,6 +139,11 @@ Result 2026-12-12 (0.5.0-dev, Horizon starters, YOOtheme 5.0.58): WordPress 110/
 (with the picked category vs same-slug tag scenario).
 Result 2026-12-13 (0.5.1-dev, same stacks): WordPress 111/111, Joomla 114/114, with the click page's
 two popups named "Same name" (the second opens from `#popups-same-name-2`).
+Result 2026-12-13 (0.6.0-dev, same stacks): WordPress 124/124, Joomla 127/127 with the page `v06`
+(today's weekday opens, other days and other hours stay closed, hover once per session, auto-close and
+its pause under the pointer, chain on close and after a conversion, `?popup=key`); picker suite
+(WordPress) 52/52 with the 0.6 panel fields. Pausing video is covered by unit tests only (no network
+for YouTube/Vimeo in the sandbox).
 
 ## Against a static export (Bifrost)
 

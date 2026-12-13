@@ -54,9 +54,93 @@ export const remember = (cfg, { local, session, allowed, now = Date.now() }, con
 /** Device class from the viewport width, with UIkit's breakpoints (@s 640px, @m 960px). */
 export const deviceFor = (width) => (width < 640 ? 'mobile' : width < 960 ? 'tablet' : 'desktop');
 
-/** Start/End dates. Old configs without them always pass. */
+/**
+ * Day of the week (ISO, 1 = Monday) and minutes after midnight at `now` in the site's zone: an
+ * IANA name ("Europe/Berlin") or a fixed offset ("+02:00", which older browsers' Intl rejects).
+ * An unknown zone falls back to UTC.
+ */
+export const siteClock = (now, tz) => {
+  const offset = /^([+-])(\d{2}):(\d{2})$/.exec(String(tz ?? ''));
+  if (offset || !tz) {
+    const shift = offset ? (offset[1] === '-' ? -1 : 1) * (Number(offset[2]) * 60 + Number(offset[3])) : 0;
+    const d = new Date(now + shift * 60000);
+    return { day: d.getUTCDay() || 7, minutes: d.getUTCHours() * 60 + d.getUTCMinutes() };
+  }
+  try {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
+        .formatToParts(new Date(now))
+        .map((p) => [p.type, p.value]),
+    );
+    const day = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(parts.weekday) + 1;
+    return { day, minutes: (Number(parts.hour) % 24) * 60 + Number(parts.minute) };
+  } catch {
+    return siteClock(now, null);
+  }
+};
+
+/**
+ * Weekly schedule: days of the week and an hour window in the site's zone. A window whose start
+ * is later than its end spans midnight (22:00–06:00); after midnight it still belongs to the day
+ * it started on, so "Friday 22:00–02:00" includes Saturday 01:00. No schedule always passes.
+ */
+export const inWeek = (week, now = Date.now()) => {
+  if (!week) return true;
+  const { day, minutes } = siteClock(now, week.tz);
+  const { from, to } = week;
+  let startDay = day;
+  let inHours = true;
+  if (from != null && to != null && from !== to) {
+    if (from < to) {
+      inHours = minutes >= from && minutes < to;
+    } else {
+      inHours = minutes >= from || minutes < to;
+      if (minutes < to) startDay = day === 1 ? 7 : day - 1;
+    }
+  } else if (from != null && to == null) {
+    inHours = minutes >= from;
+  } else if (to != null && from == null) {
+    inHours = minutes < to;
+  }
+  const days = Array.isArray(week.days) ? week.days : [];
+  return inHours && (days.length === 0 || days.includes(startDay));
+};
+
+/** Start/End dates and the weekly schedule. Old configs without them always pass. */
 export const inSchedule = (cfg, now = Date.now()) =>
-  !(cfg.start != null && now < cfg.start) && !(cfg.end != null && now >= cfg.end);
+  !(cfg.start != null && now < cfg.start) && !(cfg.end != null && now >= cfg.end) && inWeek(cfg.week, now);
+
+/** "?popup=thanks" or "?popup=popups-thanks" from a newsletter or an ad: the popup key, or null. */
+export const keyFromSearch = (search) => {
+  try {
+    const value = new URLSearchParams(search).get('popup')?.trim().replace(/^#/, '');
+    if (!value) return null;
+    return value.startsWith('popups-') ? value : `popups-${value}`;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Stops sound and video when a popup closes: <video>/<audio>, and YouTube or Vimeo iframes through
+ * their player API. A YouTube embed without the API (no enablejsapi=1) is reloaded instead; other
+ * iframes (forms, maps) are left alone so nothing typed is lost.
+ */
+export function pauseMedia(root) {
+  for (const media of root.querySelectorAll('video, audio')) safe(() => media.pause());
+  for (const frame of root.querySelectorAll('iframe[src]')) {
+    const src = frame.getAttribute('src') ?? '';
+    if (/youtube(-nocookie)?\.com\/embed\//.test(src)) {
+      if (/[?&]enablejsapi=1/.test(src)) {
+        safe(() => frame.contentWindow?.postMessage('{"event":"command","func":"pauseVideo","args":""}', '*'));
+      } else {
+        frame.setAttribute('src', src);
+      }
+    } else if (/player\.vimeo\.com\/video\//.test(src)) {
+      safe(() => frame.contentWindow?.postMessage('{"method":"pause"}', '*'));
+    }
+  }
+}
 
 /** Browser-side rules for automatic openings: device and schedule. */
 export const allowedHere = (cfg, { width, now = Date.now() }) => {
@@ -177,8 +261,8 @@ export const sendAnalytics = (win, name, { key, trigger = '', test = '' }) => {
 
 // --- 0.3: links, Google-safe mode, A/B tests, traffic source ------------------------------------
 
-/** Triggers opened by the visitor (a click or a link): never capped, never delayed. */
-export const isManual = (trigger) => trigger === 'click' || trigger === 'link';
+/** Triggers opened by the visitor (a click, a link, or a popup chained after one): never capped, never delayed. */
+export const isManual = (trigger) => trigger === 'click' || trigger === 'link' || trigger === 'chain';
 
 /**
  * The popup key a link points to, when it points to this page: "#key", "/this-page#key" or the
@@ -308,6 +392,7 @@ function start() {
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest('[data-popups-convert]')) {
         remember(popup.cfg, env(), true);
+        popup.converted = true;
         emit('convert', popup);
       }
       if (target?.closest('[data-popups-close]')) {
@@ -319,6 +404,8 @@ function start() {
     });
 
     dialog.addEventListener('close', () => {
+      popup.stopTimer?.();
+      pauseMedia(dialog);
       remember(popup.cfg, env());
       // Non-modal popups: give focus back only when it was inside the popup. The visitor may have
       // moved on (typing in another field) since it appeared.
@@ -326,11 +413,18 @@ function start() {
       emit('close', popup);
       if (hadFocus && popup.opener?.isConnected) popup.opener.focus();
       popup.opener = null;
+      // "Then open": the next popup opens at once, ahead of the queue (it continues this one).
+      const { chain, chainOn } = popup.cfg;
+      const chained = chain && (chainOn !== 'convert' || popup.converted) ? byKey.get(chain) : null;
+      const next = chained && chained !== popup && chained.template.isConnected ? { popup: chained, trigger: 'chain' } : null;
+      popup.converted = false;
       if (current === popup) {
         current = null;
-        const next = handover ?? queue.shift();
+        const waiting = handover ?? next ?? queue.shift();
         handover = null;
-        if (next) open(next.popup, next.trigger, next.opener ?? null, true);
+        if (waiting) open(waiting.popup, waiting.trigger, waiting.opener ?? null, true);
+      } else if (next) {
+        open(next.popup, next.trigger);
       }
     });
 
@@ -403,6 +497,7 @@ function start() {
       if (previous instanceof HTMLElement && previous !== document.body) previous.focus({ preventScroll: true });
       else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     }
+    if (popup.cfg.autoClose > 0 && !popup.cfg.preview) popup.stopTimer = autoClose(dialog, popup.cfg.autoClose);
     emit('open', popup, { trigger });
   };
 
@@ -485,7 +580,8 @@ function start() {
   });
 
   // "page#key" from another page or a newsletter: open that popup on arrival.
-  const fromHash = keyFromHref(location.hash, location.href);
+  // Also "?popup=key", for links where a "#" gets lost (some mail and ad tools strip it).
+  const fromHash = keyFromHref(location.hash, location.href) ?? keyFromSearch(location.search);
   const linkedPopup = fromHash ? popups.find((p) => p.cfg.key === fromHash) : null;
   if (linkedPopup) open(linkedPopup, 'link');
 
@@ -535,6 +631,9 @@ function start() {
       armVisible(cfg.selector, () => open(popup, 'visible'));
     } else if (cfg.trigger === 'idle') {
       armIdle(cfg.idle, () => open(popup, 'idle'));
+    } else if (cfg.trigger === 'hover') {
+      // May fire on every hover: re-check the cap each time ("once per session" stops after one).
+      armHover(cfg.selector, () => !capped(cfg, env()) && open(popup, 'hover'));
     } else if (cfg.trigger === 'event' && validEventName(cfg.event)) {
       // May fire many times (each form sent): re-check the cap every time.
       document.addEventListener(cfg.event, (event) => {
@@ -647,6 +746,78 @@ function armVisible(selector, fire) {
     }
   }, { threshold: 0.5 });
   targets.forEach((t) => observer.observe(t));
+}
+
+const HOVER_MS = 300; // a pointer only passing over the element does not count
+
+/** Opens when a mouse pointer rests on an element matching the selector (never on touch). */
+function armHover(selector, fire) {
+  if (!selector) return;
+  let timer = null;
+  let over = null;
+  document.addEventListener('pointerover', (event) => {
+    if (event.pointerType !== 'mouse') return;
+    const target = event.target instanceof Element ? event.target : null;
+    let el = null;
+    try {
+      el = target?.closest(selector) ?? null;
+    } catch {
+      return; // invalid selector typed in the builder
+    }
+    if (!el || el === over) return;
+    over = el;
+    clearTimeout(timer);
+    timer = setTimeout(fire, HOVER_MS);
+  });
+  document.addEventListener('pointerout', (event) => {
+    if (over && !(event.relatedTarget instanceof Node && over.contains(event.relatedTarget))) {
+      over = null;
+      clearTimeout(timer);
+    }
+  });
+}
+
+/**
+ * "Close by itself after N seconds". The countdown pauses while the pointer is over the popup's box
+ * (not the backdrop) and stops for good once the visitor clicks or types inside it: they are using
+ * it. Returns a function that cancels it.
+ */
+function autoClose(dialog, seconds) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  let left = seconds * 1000;
+  let started = 0;
+  let timer = null;
+  const run = () => {
+    if (timer || signal.aborted) return;
+    started = performance.now();
+    timer = setTimeout(() => {
+      controller.abort();
+      if (dialog.open) dialog.close();
+    }, left);
+  };
+  const pause = () => {
+    if (!timer) return;
+    clearTimeout(timer);
+    timer = null;
+    left -= performance.now() - started;
+  };
+  const stop = () => {
+    pause();
+    controller.abort();
+  };
+  document.addEventListener('pointermove', (event) => {
+    const r = dialog.getBoundingClientRect();
+    const inside = event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
+    if (inside) pause();
+    else run();
+  }, { signal, passive: true });
+  dialog.addEventListener('pointerdown', (event) => {
+    if (!isBackdropClick(dialog, event)) stop();
+  }, { signal });
+  dialog.addEventListener('keydown', (event) => event.key !== 'Escape' && stop(), { signal });
+  run();
+  return stop;
 }
 
 /** Opens after `seconds` without pointer, key, scroll or touch activity. */

@@ -74,6 +74,36 @@ $pages['click'] = $upsert('popups-e2e-click', 'Popups e2e Click', $page([
     $popup(['title' => 'Same name', 'trigger' => 'click'], [$headline('E2E-SAME-TWO')]),
 ]));
 
+// 0.6: weekly schedule (built from the site's current day and hour), hover, auto-close, chains.
+$v06 = static function (DateTimeZone $tz) use ($popup, $headline, $html, $node, $host): array {
+    $names = [1 => 'mon', 2 => 'tue', 3 => 'wed', 4 => 'thu', 5 => 'fri', 6 => 'sat', 7 => 'sun'];
+    $now = new DateTimeImmutable('now', $tz);
+    $today = (int) $now->format('N');
+    $days = static fn(callable $keep): array => ['weekdays' => 'custom'] + array_fill_keys(
+        array_map(static fn(int $d): string => "weekday_{$names[$d]}", array_values(array_filter(array_keys($names), $keep))),
+        true,
+    );
+    $hour = (int) $now->format('G');
+
+    return [
+        $host,
+        $html('<a href="#popups-week-yes" class="w-yes">Week yes</a> <a href="#popups-week-no" class="w-no">Week no</a> <a href="#popups-hours-no" class="h-no">Hours no</a> <span class="hover-me" style="display:inline-block;padding:20px">Hover me</span> <a href="#popups-auto-close" class="auto">Auto</a> <a href="#popups-chain-a" class="chain">Chain</a> <a href="#popups-conv-a" class="conv">Conv</a>'),
+        $popup(['title' => 'Week yes', 'trigger' => 'click', 'popup_key' => 'week-yes'] + $days(static fn(int $d): bool => $d === $today), [$headline('E2E-WEEK-YES')]),
+        $popup(['title' => 'Week no', 'trigger' => 'click', 'popup_key' => 'week-no'] + $days(static fn(int $d): bool => $d !== $today), [$headline('E2E-WEEK-NO')]),
+        $popup(['title' => 'Hours no', 'trigger' => 'click', 'popup_key' => 'hours-no', 'hours_from' => sprintf('%02d:00', ($hour + 2) % 24), 'hours_to' => sprintf('%02d:00', ($hour + 3) % 24)], [$headline('E2E-HOURS-NO')]),
+        $popup(['title' => 'Hover popup', 'trigger' => 'hover', 'selector' => '.hover-me', 'frequency' => 'session', 'popup_key' => 'hover-pop'], [$headline('E2E-HOVER')]),
+        $popup(['title' => 'Auto close', 'trigger' => 'click', 'popup_key' => 'auto-close', 'auto_close' => 2], [$headline('E2E-AUTO')]),
+        $popup(['title' => 'Chain A', 'trigger' => 'click', 'popup_key' => 'chain-a', 'chain' => 'chain-b'], [$headline('E2E-CHAIN-A')]),
+        $popup(['title' => 'Chain B', 'trigger' => 'click', 'popup_key' => 'chain-b'], [$headline('E2E-CHAIN-B')]),
+        $popup(['title' => 'Conv A', 'trigger' => 'click', 'popup_key' => 'conv-a', 'chain' => '#popups-conv-b', 'chain_on' => 'convert'], [
+            $headline('E2E-CONV-A'),
+            $html('<button type="button" class="uk-button uk-button-primary conv-yes" data-popups-convert>Yes</button>'),
+        ]),
+        $popup(['title' => 'Conv B', 'trigger' => 'click', 'popup_key' => 'conv-b'], [$headline('E2E-CONV-B')]),
+    ];
+};
+$pages['v06'] = $upsert('popups-e2e-v06', 'Popups e2e 0.6', $page($v06(wp_timezone())));
+
 // Bottom bar on load, no backdrop, page stays usable.
 $pages['bar'] = $upsert('popups-e2e-bar', 'Popups e2e Bar', $page([
     $host,

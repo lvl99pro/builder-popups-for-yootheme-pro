@@ -47,6 +47,8 @@ return [
     'container' => true,
     'fragment' => true,
     'width' => 500,
+    // Labels never reuse a key YOOtheme translates itself ("Layout", "Small", "Days"…): ours would
+    // replace its translation everywhere in the customizer.
     'defaults' => [
         'layout' => 'modal',
         'width' => 'default',
@@ -67,6 +69,9 @@ return [
         'skip_if_shown' => false,
         'mobile_safe' => false,
         'ab_weight' => 1,
+        'auto_close' => 0,
+        'chain_on' => 'close',
+        'weekdays' => '',
     ],
     'placeholder' => [],
     'templates' => [
@@ -120,10 +125,10 @@ return [
             'show' => 'title',
         ],
         'layout' => [
-            'label' => 'Layout',
+            'label' => 'Popup layout',
             'type' => 'select',
             'options' => [
-                'Modal' => 'modal',
+                'Centered window' => 'modal',
                 'Fullscreen' => 'fullscreen',
                 'Bar (bottom)' => 'bar-bottom',
                 'Bar (top)' => 'bar-top',
@@ -135,10 +140,10 @@ return [
             'label' => 'Width',
             'type' => 'select',
             'options' => [
-                'Small' => 'small',
+                'Narrow' => 'small',
                 'Default' => 'default',
-                'Large' => 'large',
-                'Expand' => 'expand',
+                'Wide' => 'large',
+                'Full width' => 'expand',
             ],
             'enable' => "layout == 'modal'",
         ],
@@ -165,6 +170,7 @@ return [
                 'By itself: when an element becomes visible' => 'visible',
                 'By itself: after inactivity' => 'idle',
                 'By itself: after a page event (e.g. a form was sent)' => 'event',
+                'When the pointer rests on an element' => 'hover',
             ],
         ],
         // Help for the chosen option only (field type popups-help, assets/picker.js).
@@ -188,6 +194,11 @@ return [
             'description' => 'Opens when the page sends the event below, e.g. a form plugin after a form was sent. Optional selector: only events from inside matching elements.',
             'show' => "trigger == 'event'",
         ],
+        'help_hover' => [
+            'type' => 'popups-help',
+            'description' => 'Opens when the mouse pointer rests for a moment on an element matching the selector below. Never on touch screens. Frequency applies.',
+            'show' => "trigger == 'hover'",
+        ],
         'delay' => [
             'label' => 'Delay (seconds)',
             'type' => 'number',
@@ -207,7 +218,7 @@ return [
             'label' => 'Selector',
             'attrs' => ['placeholder' => '.open-offer'],
             'description' => 'CSS selector, e.g. <code>.open-offer</code>.',
-            'show' => "trigger == 'click' || trigger == 'visible' || trigger == 'event'",
+            'show' => "trigger == 'click' || trigger == 'visible' || trigger == 'event' || trigger == 'hover'",
         ],
         'idle' => [
             'label' => 'Inactivity (seconds)',
@@ -226,7 +237,8 @@ return [
             'show' => "trigger != 'click'",
         ],
         'days' => [
-            'label' => 'Days',
+            // Not "Days": YOOtheme translates that key itself, and ours would replace its translation.
+            'label' => 'Number of days',
             'type' => 'number',
             'show' => "trigger != 'click' && frequency == 'days'",
         ],
@@ -247,6 +259,26 @@ return [
             'text' => 'Google-safe on phones',
             'description' => 'On phones, a popup that opens by itself shows as a bar at the bottom instead of covering the page. Google may rank pages lower when a popup covers the content right after the visitor arrives. Opened by a click or a link, the popup keeps its layout.',
             'enable' => "layout == 'modal' || layout == 'fullscreen'",
+        ],
+        'auto_close' => [
+            'label' => 'Close by itself after (seconds)',
+            'type' => 'number',
+            'description' => '0 = never. The countdown pauses while the pointer is over the popup and stops once the visitor clicks or types inside it.',
+        ],
+        'chain' => [
+            'label' => 'Then open',
+            'attrs' => ['placeholder' => 'popups-thank-you'],
+            'description' => 'Optional. The link of another popup on this page, as shown on its card (e.g. <code>popups-thank-you</code>). It opens right after this one closes, also on phones and even if its frequency would skip it.',
+        ],
+        'chain_on' => [
+            'label' => 'When',
+            'type' => 'select',
+            'options' => [
+                'When this popup closes' => 'close',
+                'Only after a conversion' => 'convert',
+            ],
+            'description' => 'A conversion is a click on a button with <code>data-popups-convert</code> inside this popup.',
+            'show' => 'chain',
         ],
         'rules_help' => [
             'type' => 'popups-help',
@@ -308,6 +340,26 @@ return [
             'type' => 'datetime',
             'description' => 'Optional. The popup stops opening after this date. In the site\'s time zone.',
         ],
+        'weekdays' => [
+            'label' => 'Days of the week',
+            'type' => 'select',
+            'options' => [
+                'Every day' => '',
+                'Monday to Friday' => 'weekdays',
+                'Saturday and Sunday' => 'weekend',
+                'Choose days' => 'custom',
+            ],
+            'description' => 'In the site\'s time zone. Links and buttons follow it too, like the dates.',
+        ],
+        'weekday_mon' => ['type' => 'checkbox', 'text' => 'Monday', 'show' => "weekdays == 'custom'"],
+        'weekday_tue' => ['type' => 'checkbox', 'text' => 'Tuesday', 'show' => "weekdays == 'custom'"],
+        'weekday_wed' => ['type' => 'checkbox', 'text' => 'Wednesday', 'show' => "weekdays == 'custom'"],
+        'weekday_thu' => ['type' => 'checkbox', 'text' => 'Thursday', 'show' => "weekdays == 'custom'"],
+        'weekday_fri' => ['type' => 'checkbox', 'text' => 'Friday', 'show' => "weekdays == 'custom'"],
+        'weekday_sat' => ['type' => 'checkbox', 'text' => 'Saturday', 'show' => "weekdays == 'custom'"],
+        'weekday_sun' => ['type' => 'checkbox', 'text' => 'Sunday', 'show' => "weekdays == 'custom'"],
+        'hours_from' => ['attrs' => ['placeholder' => '09:00']],
+        'hours_to' => ['attrs' => ['placeholder' => '18:00']],
         ...($isJoomla ? [
             'menu_show' => [
                 'label' => 'Show on menu items',
@@ -439,6 +491,7 @@ return [
                         'help_exit',
                         'help_visible',
                         'help_event',
+                        'help_hover',
                         'delay',
                         'scroll',
                         'event',
@@ -452,11 +505,22 @@ return [
                         'priority',
                         'skip_if_shown',
                         'mobile_safe',
+                        'auto_close',
+                        'chain',
+                        'chain_on',
                     ],
                 ],
                 [
                     'title' => 'Rules',
-                    'fields' => ['rules_help', ...($isJoomla ? ['menu_show', 'menu_hide'] : ['pages_show', 'pages_hide']), 'show_on', 'hide_on', 'languages_list', 'languages', 'audience', 'roles_list', 'roles', 'start', 'end', 'advanced_targeting', 'types_show_list', 'types_show', 'types_hide_list', 'types_hide', 'terms_show_list', 'terms_show', 'terms_hide_list', 'terms_hide', 'sources_show', 'sources_hide', 'countries_show', 'countries_hide'],
+                    'fields' => ['rules_help', ...($isJoomla ? ['menu_show', 'menu_hide'] : ['pages_show', 'pages_hide']), 'show_on', 'hide_on', 'languages_list', 'languages', 'audience', 'roles_list', 'roles', 'start', 'end', 'weekdays', 'weekday_mon', 'weekday_tue', 'weekday_wed', 'weekday_thu', 'weekday_fri', 'weekday_sat', 'weekday_sun',
+                        [
+                            'label' => 'Hours',
+                            'description' => 'Optional. From and to, HH:MM in the site\'s time zone (e.g. 09:00 and 18:00). A start later than the end spans midnight (22:00 to 06:00). Links and buttons follow it too.',
+                            'type' => 'grid',
+                            'width' => '1-2',
+                            'fields' => ['hours_from', 'hours_to'],
+                        ],
+                        'advanced_targeting', 'types_show_list', 'types_show', 'types_hide_list', 'types_hide', 'terms_show_list', 'terms_show', 'terms_hide_list', 'terms_hide', 'sources_show', 'sources_hide', 'countries_show', 'countries_hide'],
                 ],
                 [
                     'title' => 'Advanced',

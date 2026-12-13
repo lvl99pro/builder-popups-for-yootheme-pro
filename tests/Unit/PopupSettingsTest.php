@@ -23,7 +23,7 @@ it('applies safe defaults to empty props', function () {
 it('rejects unknown option values and clamps numbers', function () {
     $s = PopupSettings::fromProps([
         'layout' => 'lightbox',
-        'trigger' => 'hover',
+        'trigger' => 'swipe',
         'frequency' => 'forever',
         'width' => 'huge',
         'delay' => -5,
@@ -79,7 +79,7 @@ it('slugs a custom popup key', function () {
 it('exposes only behaviour in the browser config', function () {
     $config = PopupSettings::fromProps(['title' => 'Secret title', 'content' => 'x'])->toConfig();
 
-    expect(array_keys($config))->toBe(['key', 'layout', 'modal', 'trigger', 'delay', 'scroll', 'selector', 'idle', 'event', 'frequency', 'days', 'backdropClose', 'devices', 'start', 'end', 'analytics', 'countries', 'priority', 'skipIfShown', 'mobileSafe', 'test', 'weight', 'sources'])
+    expect(array_keys($config))->toBe(['key', 'layout', 'modal', 'trigger', 'delay', 'scroll', 'selector', 'idle', 'event', 'frequency', 'days', 'backdropClose', 'devices', 'start', 'end', 'analytics', 'countries', 'priority', 'skipIfShown', 'mobileSafe', 'test', 'weight', 'sources', 'autoClose', 'week', 'chain', 'chainOn'])
         ->and(json_encode($config))->not->toContain('Secret title');
 });
 
@@ -357,4 +357,38 @@ it('derives the same key from a custom key and from a name, without iconv differ
         ->and(PopupSettings::fromProps(['title' => 'Promoção'])->key)->toBe('popups-promocao')
         ->and(PopupSettings::fromProps(['title' => 'Große Äpfel'])->key)->toBe('popups-grosse-apfel')
         ->and(PopupSettings::fromProps(['popup_key' => 'black-friday'])->key)->toBe('popups-black-friday');
+});
+
+it('reads the 0.6 settings: auto-close, hover, weekly schedule and chain', function () {
+    $s = PopupSettings::fromProps([
+        'trigger' => 'hover',
+        'auto_close' => '8',
+        'weekdays' => 'custom',
+        'weekday_mon' => true,
+        'weekday_wed' => '1',
+        'weekday_sun' => true,
+        'hours_from' => '9:30',
+        'hours_to' => '18:00',
+        'chain' => '#Thank you',
+        'chain_on' => 'convert',
+    ], new DateTimeZone('Europe/Berlin'));
+    $config = $s->toConfig();
+
+    expect($s->trigger)->toBe('hover')
+        ->and($config['autoClose'])->toBe(8)
+        ->and($config['week'])->toBe(['days' => [1, 3, 7], 'from' => 570, 'to' => 1080, 'tz' => 'Europe/Berlin'])
+        ->and($config['chain'])->toBe('popups-thank-you')
+        ->and($config['chainOn'])->toBe('convert');
+});
+
+it('treats an empty or full week and bad times as no weekly limit', function () {
+    $none = PopupSettings::fromProps(['weekdays' => 'custom', 'hours_from' => '25:00', 'hours_to' => 'noon']);
+    $all = PopupSettings::fromProps(['weekdays' => 'custom'] + array_fill_keys(array_map(fn($d) => "weekday_{$d}", PopupSettings::WEEKDAYS), true));
+
+    expect($none->toConfig()['week'])->toBeNull()
+        ->and($all->toConfig()['week'])->toBeNull()
+        ->and(PopupSettings::fromProps(['weekdays' => 'weekend'])->toConfig()['week']['days'])->toBe([6, 7])
+        ->and(PopupSettings::fromProps(['chain' => 'popups-thanks-2'])->chain)->toBe('popups-thanks-2')
+        ->and(PopupSettings::fromProps(['chain_on' => 'open', 'auto_close' => -3])->toConfig())
+        ->toMatchArray(['chainOn' => 'close', 'autoClose' => 0, 'chain' => '']);
 });
