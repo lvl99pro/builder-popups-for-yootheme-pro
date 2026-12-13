@@ -1,6 +1,4 @@
 {
-    "Accessible name": "Nome acessível",
-    "Announced by screen readers when the popup opens. Required.": "Lido pelos leitores de tela quando o pop-up abre. Obrigatório.",
     "Layout": "Formato",
     "Modal": "Modal",
     "Fullscreen": "Tela cheia",
@@ -142,5 +140,9 @@
     "DOM event name, e.g. <code>wpcf7mailsent</code> (Contact Form 7 sent). Letters, digits and <code>. : _ -</code> only.": "Nome do evento DOM, ex.: <code>wpcf7mailsent</code> (Contact Form 7 enviado). Apenas letras, dígitos e <code>. : _ -</code>.",
     "Where it opens by itself. A click on a link or button opens it on any device.": "Onde ele abre sozinho. Um clique em um link ou botão abre em qualquer dispositivo.",
     "CSS selector, e.g. <code>.open-offer</code>.": "Seletor CSS, ex.: <code>.open-offer</code>.",
-    "Opens when the page sends the event below, e.g. a form plugin after a form was sent. Optional selector: only events from inside matching elements.": "Abre quando a página envia o evento abaixo, ex.: um plugin de formulário depois que o formulário é enviado. Seletor opcional: só eventos vindos de dentro dos elementos correspondentes."
+    "Opens when the page sends the event below, e.g. a form plugin after a form was sent. Optional selector: only events from inside matching elements.": "Abre quando a página envia o evento abaixo, ex.: um plugin de formulário depois que o formulário é enviado. Seletor opcional: só eventos vindos de dentro dos elementos correspondentes.",
+    "Popup name": "Nome do pop-up",
+    "Shown in the builder, announced by screen readers when the popup opens, and the base of its link (Advanced tab). Required.": "Aparece no builder, é anunciado por leitores de tela quando o pop-up abre e é a base do link dele (aba Avançado). Obrigatório.",
+    "Accessible name (older version)": "Nome acessível (versão anterior)",
+    "Typed in an older version and still used instead of the popup name. Clear it to use the popup name.": "Digitado em uma versão anterior e ainda usado no lugar do nome do pop-up. Apague para usar o nome do pop-up."
 }

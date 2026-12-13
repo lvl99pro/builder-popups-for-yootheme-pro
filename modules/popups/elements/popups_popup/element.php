@@ -82,6 +82,7 @@ return [
         // Builder nodes are decoded JSON, i.e. stdClass.
         'render' => function (\stdClass $node, array $params): ?bool {
             $isCustomizer = (bool) app(Config::class)->get('app.isCustomizer');
+            $node->props = PopupSettings::withName((array) $node->props, $node->name ?? null);
 
             // A popup inside a popup is never rendered on the site; the customizer shows a warning
             // card instead so the author can move or delete it.
@@ -110,9 +111,18 @@ return [
     ],
     'fields' => [
         'content' => ['type' => 'builder-fragment'],
+        // Stored as the builder node's `name` (like YOOtheme's own "Name" field), so the builder
+        // tree shows it instead of "Popup".
+        'name' => [
+            'label' => 'Popup name',
+            'attrs' => ['placeholder' => 'Newsletter offer'],
+            'description' => 'Shown in the builder, announced by screen readers when the popup opens, and the base of its link (Advanced tab). Required.',
+        ],
+        // Before 0.5 the name was typed here; it still wins while it holds text.
         'title' => [
-            'label' => 'Accessible name',
-            'description' => 'Announced by screen readers when the popup opens. Required.',
+            'label' => 'Accessible name (older version)',
+            'description' => 'Typed in an older version and still used instead of the popup name. Clear it to use the popup name.',
+            'show' => 'title',
         ],
         'layout' => [
             'label' => 'Layout',
@@ -409,7 +419,7 @@ return [
             'fields' => [
                 [
                     'title' => 'Content',
-                    'fields' => ['content', 'title'],
+                    'fields' => ['name', 'content', 'title'],
                 ],
                 [
                     'title' => 'Settings',

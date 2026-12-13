@@ -97,6 +97,24 @@ final class PopupSettings
     ) {}
 
     /**
+     * The popup's name (0.5) is the builder node's own `name`, the one shown in the builder tree.
+     * Popups saved before keep their "Accessible name" (`title` prop), which wins while it holds
+     * text; otherwise the node name becomes `title`, the prop everything else reads.
+     *
+     * @param array<string, mixed> $props builder element props
+     *
+     * @return array<string, mixed>
+     */
+    public static function withName(array $props, mixed $name): array
+    {
+        if (self::text($props['title'] ?? '') === '' && \is_string($name) && trim($name) !== '') {
+            $props['title'] = trim($name);
+        }
+
+        return $props;
+    }
+
+    /**
      * @param array<string, mixed> $props builder element props
      * @param \DateTimeZone|null $timezone zone of the Start/End dates (the site's; PHP's default when null)
      */

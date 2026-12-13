@@ -339,3 +339,15 @@ it('shows on the pages picked or on matching URLs, and lets either hide list win
         ->and($at(['show_on' => '/about*'], '/about/', 12))->toBeTrue()
         ->and($at([], '/anything/', null))->toBeTrue();
 });
+
+it('names the popup after the builder node name unless an older accessible name is set', function () {
+    expect(PopupSettings::withName([], 'Newsletter offer')['title'])->toBe('Newsletter offer')
+        ->and(PopupSettings::withName(['title' => ''], '  Summer sale ')['title'])->toBe('Summer sale')
+        // A name typed before 0.5 (prop "title") wins while it holds text.
+        ->and(PopupSettings::withName(['title' => 'Old name'], 'New name')['title'])->toBe('Old name')
+        ->and(PopupSettings::withName([], null))->toBe([])
+        ->and(PopupSettings::withName([], '   '))->toBe([])
+        ->and(PopupSettings::withName([], ['not', 'text']))->toBe([])
+        // The key comes from the name when no "Popup key" is set.
+        ->and(PopupSettings::fromProps(PopupSettings::withName([], 'We are hiring'))->key)->toBe('popups-we-are-hiring');
+});

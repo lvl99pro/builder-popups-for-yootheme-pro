@@ -74,7 +74,8 @@ dashboard once; the suite retries. Not covered: clicking through the builder tre
 
 Results on the Horizon demo stacks (YOOtheme Pro 5.0.58), 2026-12-12: WordPress 40/40, Joomla 36/36
 (with the `popups-help` field type check). The Settings tab ("Opens", help per choice, hidden
-fields) was checked by hand on WordPress through the builder tree, 2026-12-12.
+fields) and "Popup name" shown in the builder tree (and used by the preview card and the link)
+were checked by hand on WordPress through the builder tree, 2026-12-12.
 Screenshot check by hand inside the customizer (2026-12-12): ids faded before the names, list
 scrolls, results count hidden. Not seen on screen: the "More results" notice (the demo has fewer
 than 50 matching pages; covered by the unit tests).

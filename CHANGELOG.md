@@ -39,6 +39,10 @@ All notable changes to this project are documented here. Versions follow [Semant
   button"**: a popup that never opens by itself (any link to its key opens it). The other choices
   read "By itself: after a delay", "By itself: when the visitor is about to leave", and so on.
   Saved popups keep their trigger.
+- **"Popup name" replaces "Accessible name"** and is the builder's own element name, so the
+  builder tree shows "Newsletter offer" instead of "Popup". It is still what screen readers
+  announce and what the popup's link is made from. A name typed in an older version keeps
+  working: it shows as "Accessible name (older version)" and wins until it is cleared.
 - **Settings show only what the chosen opening uses:** the delay, scroll depth, selector,
   inactivity and event fields are hidden instead of greyed out, and each choice gets its own help
   text (the exit-intent explanation no longer shows for every trigger). **Devices** moved from

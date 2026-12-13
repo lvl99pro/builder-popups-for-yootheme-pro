@@ -1,6 +1,4 @@
 {
-    "Accessible name": "Nom accessible",
-    "Announced by screen readers when the popup opens. Required.": "Annoncé par les lecteurs d'écran à l'ouverture du pop-up. Obligatoire.",
     "Layout": "Mise en page",
     "Modal": "Modale",
     "Fullscreen": "Plein écran",
@@ -142,5 +140,9 @@
     "DOM event name, e.g. <code>wpcf7mailsent</code> (Contact Form 7 sent). Letters, digits and <code>. : _ -</code> only.": "Nom de l'événement DOM, p. ex. <code>wpcf7mailsent</code> (Contact Form 7 envoyé). Lettres, chiffres et <code>. : _ -</code> uniquement.",
     "Where it opens by itself. A click on a link or button opens it on any device.": "Où il s'ouvre tout seul. Un clic sur un lien ou un bouton l'ouvre sur tout appareil.",
     "CSS selector, e.g. <code>.open-offer</code>.": "Sélecteur CSS, p. ex. <code>.open-offer</code>.",
-    "Opens when the page sends the event below, e.g. a form plugin after a form was sent. Optional selector: only events from inside matching elements.": "S'ouvre quand la page envoie l'événement ci-dessous, p. ex. une extension de formulaire après l'envoi. Sélecteur facultatif : seulement les événements venant des éléments correspondants."
+    "Opens when the page sends the event below, e.g. a form plugin after a form was sent. Optional selector: only events from inside matching elements.": "S'ouvre quand la page envoie l'événement ci-dessous, p. ex. une extension de formulaire après l'envoi. Sélecteur facultatif : seulement les événements venant des éléments correspondants.",
+    "Popup name": "Nom du pop-up",
+    "Shown in the builder, announced by screen readers when the popup opens, and the base of its link (Advanced tab). Required.": "Affiché dans le constructeur, annoncé par les lecteurs d'écran à l'ouverture et base de son lien (onglet Avancé). Obligatoire.",
+    "Accessible name (older version)": "Nom accessible (ancienne version)",
+    "Typed in an older version and still used instead of the popup name. Clear it to use the popup name.": "Saisi dans une ancienne version et toujours utilisé à la place du nom du pop-up. Videz-le pour utiliser le nom du pop-up."
 }

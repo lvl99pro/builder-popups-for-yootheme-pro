@@ -1,6 +1,4 @@
 {
-    "Accessible name": "Nombre accesible",
-    "Announced by screen readers when the popup opens. Required.": "Lo anuncian los lectores de pantalla cuando se abre la ventana emergente. Obligatorio.",
     "Layout": "Diseño",
     "Modal": "Modal",
     "Fullscreen": "Pantalla completa",
@@ -142,5 +140,9 @@
     "DOM event name, e.g. <code>wpcf7mailsent</code> (Contact Form 7 sent). Letters, digits and <code>. : _ -</code> only.": "Nombre del evento DOM, p. ej., <code>wpcf7mailsent</code> (Contact Form 7 enviado). Solo letras, dígitos y <code>. : _ -</code>.",
     "Where it opens by itself. A click on a link or button opens it on any device.": "Dónde se abre por sí solo. Un clic en un enlace o botón lo abre en cualquier dispositivo.",
     "CSS selector, e.g. <code>.open-offer</code>.": "Selector CSS, p. ej., <code>.open-offer</code>.",
-    "Opens when the page sends the event below, e.g. a form plugin after a form was sent. Optional selector: only events from inside matching elements.": "Se abre cuando la página envía el evento de abajo, p. ej., un plugin de formularios tras enviar un formulario. Selector opcional: solo eventos desde dentro de los elementos que coinciden."
+    "Opens when the page sends the event below, e.g. a form plugin after a form was sent. Optional selector: only events from inside matching elements.": "Se abre cuando la página envía el evento de abajo, p. ej., un plugin de formularios tras enviar un formulario. Selector opcional: solo eventos desde dentro de los elementos que coinciden.",
+    "Popup name": "Nombre de la ventana emergente",
+    "Shown in the builder, announced by screen readers when the popup opens, and the base of its link (Advanced tab). Required.": "Se muestra en el constructor, lo anuncian los lectores de pantalla al abrirse y es la base de su enlace (pestaña Avanzado). Obligatorio.",
+    "Accessible name (older version)": "Nombre accesible (versión anterior)",
+    "Typed in an older version and still used instead of the popup name. Clear it to use the popup name.": "Escrito en una versión anterior y aún se usa en lugar del nombre de la ventana emergente. Vacíelo para usar ese nombre."
 }
