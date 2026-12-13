@@ -339,8 +339,7 @@ final class PopupSettings
     private static function key(string $custom, string $label): string
     {
         if ($custom !== '') {
-            $slug = strtolower((string) preg_replace('/[^A-Za-z0-9_-]+/', '-', $custom));
-            $slug = trim($slug, '-');
+            $slug = self::slug($custom);
 
             if ($slug !== '') {
                 return 'popups-' . substr($slug, 0, 40);
@@ -348,12 +347,36 @@ final class PopupSettings
         }
 
         $name = $label !== '' ? $label : 'Popup';
-        // "Promoção" → "promocao" where iconv can transliterate; otherwise the letter becomes "-".
-        $ascii = function_exists('iconv') ? @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $name) : false;
-        $slug = trim(strtolower((string) preg_replace('/[^A-Za-z0-9_-]+/', '-', is_string($ascii) ? $ascii : $name)), '-');
+        $slug = self::slug($name);
 
         return 'popups-' . ($slug !== '' ? substr($slug, 0, 40) : substr(hash('sha256', $name), 0, 12));
     }
+
+    /**
+     * "Promoção de Verão" → "promocao-de-verao", the same for a name and a custom key. Latin
+     * letters with accents go through a fixed table, so the key (and the link and frequency
+     * counters built on it) does not change with the server's iconv (glibc and musl transliterate
+     * differently); iconv only handles what the table lacks, and anything left becomes "-".
+     */
+    private static function slug(string $text): string
+    {
+        $text = strtr($text, self::LATIN);
+        $ascii = function_exists('iconv') ? @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $text) : false;
+
+        return trim(strtolower((string) preg_replace('/[^A-Za-z0-9_-]+/', '-', is_string($ascii) ? $ascii : $text)), '-');
+    }
+
+    private const LATIN = [
+        'À' => 'A', 'Á' => 'A', 'Â' => 'A', 'Ã' => 'A', 'Ä' => 'A', 'Å' => 'A', 'Æ' => 'AE', 'Ç' => 'C',
+        'È' => 'E', 'É' => 'E', 'Ê' => 'E', 'Ë' => 'E', 'Ì' => 'I', 'Í' => 'I', 'Î' => 'I', 'Ï' => 'I',
+        'Ð' => 'D', 'Ñ' => 'N', 'Ò' => 'O', 'Ó' => 'O', 'Ô' => 'O', 'Õ' => 'O', 'Ö' => 'O', 'Ø' => 'O',
+        'Ù' => 'U', 'Ú' => 'U', 'Û' => 'U', 'Ü' => 'U', 'Ý' => 'Y', 'Þ' => 'TH', 'ß' => 'ss',
+        'à' => 'a', 'á' => 'a', 'â' => 'a', 'ã' => 'a', 'ä' => 'a', 'å' => 'a', 'æ' => 'ae', 'ç' => 'c',
+        'è' => 'e', 'é' => 'e', 'ê' => 'e', 'ë' => 'e', 'ì' => 'i', 'í' => 'i', 'î' => 'i', 'ï' => 'i',
+        'ð' => 'd', 'ñ' => 'n', 'ò' => 'o', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ö' => 'o', 'ø' => 'o',
+        'ù' => 'u', 'ú' => 'u', 'û' => 'u', 'ü' => 'u', 'ý' => 'y', 'þ' => 'th', 'ÿ' => 'y',
+        'Œ' => 'OE', 'œ' => 'oe', 'Š' => 'S', 'š' => 's', 'Ž' => 'Z', 'ž' => 'z', 'Ł' => 'L', 'ł' => 'l',
+    ];
 
     /**
      * "BR, PT de" → ['BR', 'PT', 'DE']: ISO 3166-1 alpha-2 codes separated by commas, spaces or

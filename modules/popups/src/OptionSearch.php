@@ -149,17 +149,26 @@ final class OptionSearch
                 continue;
             }
 
-            $item = ['text' => self::string($option['text'] ?? $option['value']), 'value' => self::string($option['value'])];
+            $item = ['text' => self::utf8($option['text'] ?? $option['value']), 'value' => self::utf8($option['value'])];
             if (isset($option['hint']) && self::string($option['hint']) !== '') {
-                $item['hint'] = self::string($option['hint']);
+                $item['hint'] = self::utf8($option['hint']);
             }
             if ($group !== null) {
-                $item['group'] = $group;
+                $item['group'] = self::utf8($group);
             }
             $flat[] = $item;
         }
 
         return $flat;
+    }
+
+    /**
+     * Text from the database, made valid UTF-8: the answer is JSON, and one badly encoded title
+     * would make the whole route fail (YOOtheme's withJson throws).
+     */
+    private static function utf8(mixed $value): string
+    {
+        return mb_scrub(self::string($value), 'UTF-8');
     }
 
     private static function string(mixed $value): string

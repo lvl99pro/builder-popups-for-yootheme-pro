@@ -348,3 +348,13 @@ test('copyLink: a card without a link does nothing', async () => {
   const { button } = card(null);
   assert.equal(await copyLink(button, win({ writeText: async () => assert.fail('no write') })), false);
 });
+
+test('inSchedule: start and end dates, old configs pass', async () => {
+  const { inSchedule } = await import('../../modules/popups/assets/popups.js');
+  assert.equal(inSchedule({}, 5), true);
+  assert.equal(inSchedule({ start: 10 }, 5), false);
+  assert.equal(inSchedule({ start: 10 }, 10), true);
+  assert.equal(inSchedule({ end: 10 }, 9), true);
+  assert.equal(inSchedule({ end: 10 }, 10), false);
+  assert.equal(inSchedule({ start: 1, end: 10 }, 5), true);
+});

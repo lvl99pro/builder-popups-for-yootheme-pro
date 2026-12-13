@@ -301,7 +301,7 @@ return [
         'start' => [
             'label' => 'Start date',
             'type' => 'datetime',
-            'description' => 'Optional. The popup opens only from this date on. In the site\'s time zone, shown on the popup\'s card in the preview.',
+            'description' => 'Optional. The popup opens only from this date on. In the site\'s time zone, shown on the popup\'s card in the preview. Its content is already in the page\'s HTML before then: keep secrets such as coupon codes out of it until that date.',
         ],
         'end' => [
             'label' => 'End date',
@@ -387,7 +387,7 @@ return [
         'countries_show' => $advanced('countries_show') + [
             'label' => 'Show in countries',
             'attrs' => ['placeholder' => 'BR, PT'],
-            'description' => 'Optional. Two-letter country codes. Needs the visitor\'s country: Cloudflare (<code>/cdn-cgi/trace</code>) or a <code>&lt;meta name="popups-country"&gt;</code> added by an edge worker. When the country is unknown, the popup does not open.',
+            'description' => 'Optional. Two-letter country codes. Needs the visitor\'s country: Cloudflare (<code>/cdn-cgi/trace</code>) or a <code>&lt;meta name="popups-country"&gt;</code> added by an edge worker. When the country is unknown, the popup does not open. Decided in the browser: the content is in the page\'s HTML in every country.',
         ],
         'countries_hide' => $advanced('countries_hide') + [
             'label' => 'Hide in countries',

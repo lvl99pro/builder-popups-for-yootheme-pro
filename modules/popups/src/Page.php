@@ -43,8 +43,13 @@ final class Page
             if (class_exists(\Joomla\CMS\Factory::class)) {
                 return self::$current = self::joomla();
             }
-        } catch (\Throwable) {
-            // Never break a page over a rule: unknown context.
+        } catch (\Throwable $e) {
+            // Never break a page over a rule: unknown context. Logged, because content type,
+            // category and language rules then stop applying on this page.
+            error_log(sprintf(
+                'popups event=page.context_failed error="%s"',
+                addcslashes(get_class($e) . ': ' . $e->getMessage(), '"\\'),
+            ));
         }
 
         return self::$current = new self();

@@ -88,3 +88,10 @@ it('answers nothing when the adapter fails, and logs one structured line', funct
     expect($answer)->toBe(['options' => [], 'more' => false])
         ->and($lines)->toBe(['popups event=options.failed source=pages search_length=3 picked=1 error="RuntimeException: db \"down\""']);
 });
+
+it('answers valid UTF-8 even when a title in the database is not', function () {
+    $answer = OptionSearch::filter(['terms' => [['text' => "Caf\xE9", 'value' => 'category:cafe', 'hint' => "\xFF"]]], 'terms', '');
+
+    expect(json_encode($answer, JSON_THROW_ON_ERROR))->toBeString()
+        ->and($answer['options'][0]['value'])->toBe('category:cafe');
+});

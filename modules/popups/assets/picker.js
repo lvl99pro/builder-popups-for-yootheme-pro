@@ -342,7 +342,8 @@ if (missingApi.length) {
                     'aria-label': this.$t(this.field.label ?? ''),
                     'aria-autocomplete': 'list',
                     'aria-expanded': String(expanded),
-                    'aria-controls': this.listId,
+                    // Only while the list exists: it is not rendered when closed or empty.
+                    'aria-controls': expanded && !this.error && this.choices.length ? this.listId : null,
                     'aria-activedescendant': activeId,
                 },
                 domProps: { value: this.query },
@@ -361,7 +362,9 @@ if (missingApi.length) {
             const items = [];
             this.choices.forEach((option, index) => {
                 if (option.group && option.group !== lastGroup) {
-                    items.push(h('li', { key: `g:${option.group}`, staticClass: 'uk-nav-header uk-margin-remove-top', attrs: { role: 'presentation' } }, option.group));
+                    // A listbox holds options only: the visible header is hidden from screen
+                    // readers, and each option says its group instead (hidden prefix below).
+                    items.push(h('li', { key: `g:${option.group}`, staticClass: 'uk-nav-header uk-margin-remove-top', attrs: { role: 'presentation', 'aria-hidden': 'true' } }, option.group));
                 }
                 lastGroup = option.group ?? null;
                 const isActive = index === this.active;
@@ -373,7 +376,7 @@ if (missingApi.length) {
                         style: { cursor: 'pointer', padding: '2px 4px', background: isActive ? 'rgba(0,0,0,.06)' : null },
                         // mousedown + preventDefault: picking does not blur the input first.
                         on: { mousedown: (event) => (event.preventDefault(), this.add(option)), mouseenter: () => (this.active = index) },
-                    }, [faded(h, option.hint), option.text]),
+                    }, [option.group ? h('span', { staticClass: 'uk-hidden-visually' }, `${option.group}: `) : null, faded(h, option.hint), option.text]),
                 );
             });
 
@@ -383,7 +386,7 @@ if (missingApi.length) {
             if (this.error) {
                 body = h('div', { staticClass: 'uk-text-danger uk-text-small', attrs: { role: 'alert' } }, this.error);
             } else if (items.length) {
-                body = h('ul', { staticClass: 'uk-nav uk-nav-default', attrs: { id: this.listId, role: 'listbox', 'aria-multiselectable': 'true' } }, items);
+                body = h('ul', { staticClass: 'uk-nav uk-nav-default', attrs: { id: this.listId, role: 'listbox' } }, items);
             } else {
                 body = h('div', { staticClass: 'uk-text-muted uk-text-small' }, this.busy ? this.$t('Loading…') : this.$t('No matches'));
             }

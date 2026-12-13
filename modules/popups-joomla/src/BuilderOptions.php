@@ -24,6 +24,8 @@ final class BuilderOptions
 {
     /** Matches per list, as in OptionSearch. */
     private const LIMIT = 50;
+    /** Deepest menu/category nesting walked for a path (guards against a broken tree). */
+    private const MAX_DEPTH = 20;
 
     /** Core components with no pages of their own on the site. */
     private const ADMIN_ONLY = [
@@ -125,7 +127,7 @@ final class BuilderOptions
         foreach ($tables as $kind => [$label, $table]) {
             $query = static function () use ($db, $table, $kind, &$published, &$extension) {
                 $query = $db->createQuery()
-                    ->select($db->quoteName(['id', 'title', 'lft', 'rgt']))
+                    ->select($db->quoteName(['id', 'title', 'parent_id']))
                     ->from($db->quoteName($table))
                     ->where($db->quoteName('published') . ' = :published')
                     ->where($db->quoteName('level') . ' > 0')
@@ -188,7 +190,7 @@ final class BuilderOptions
         $like = '%' . addcslashes($search, '%_\\') . '%';
         $query = static function () use ($db, &$site, &$published) {
             return $db->createQuery()
-                ->select($db->quoteName(['id', 'title', 'lft', 'rgt', 'menutype']))
+                ->select($db->quoteName(['id', 'title', 'parent_id', 'menutype']))
                 ->from($db->quoteName('#__menu'))
                 ->where($db->quoteName('client_id') . ' = :site')
                 ->where($db->quoteName('published') . ' = :published')
@@ -241,7 +243,7 @@ final class BuilderOptions
     }
 
     /**
-     * The titles of each row's ancestors (nested set: lft/rgt), root excluded, in one query.
+     * The titles of each row's ancestors (by parent_id), root excluded, one query per level.
      *
      * @param array<int, \stdClass> $rows
      *
@@ -249,30 +251,41 @@ final class BuilderOptions
      */
     private static function parents(DatabaseInterface $db, string $table, array $rows): array
     {
-        $nested = $rows;
-        if ($nested === []) {
-            return [];
+        // Walk up by parent_id, one query per tree level, asking only for the ancestors not seen
+        // yet: never the whole table (a range on lft/rgt loaded most of a big menu per keystroke).
+        $known = [];
+        $todo = [];
+        foreach ($rows as $row) {
+            $todo[(int) $row->parent_id] = true;
         }
 
-        $minLft = min(array_map(static fn(\stdClass $row): int => (int) $row->lft, $nested));
-        $maxRgt = max(array_map(static fn(\stdClass $row): int => (int) $row->rgt, $nested));
-        $query = $db->createQuery()
-            ->select($db->quoteName(['title', 'lft', 'rgt']))
-            ->from($db->quoteName($table))
-            ->where($db->quoteName('level') . ' > 0')
-            ->where($db->quoteName('lft') . ' < :maxlft')
-            ->where($db->quoteName('rgt') . ' > :minrgt')
-            ->bind(':maxlft', $maxRgt, ParameterType::INTEGER)
-            ->bind(':minrgt', $minLft, ParameterType::INTEGER)
-            ->order($db->quoteName('lft') . ' ASC');
-        $candidates = $db->setQuery($query)->loadObjectList();
+        for ($depth = 0; $depth < self::MAX_DEPTH; $depth++) {
+            $ids = array_values(array_filter(array_keys(array_diff_key($todo, $known)), static fn(int $id): bool => $id > 0));
+            if ($ids === []) {
+                break;
+            }
+            $todo = [];
+            $query = $db->createQuery()
+                ->select($db->quoteName(['id', 'parent_id', 'title']))
+                ->from($db->quoteName($table))
+                ->where($db->quoteName('level') . ' > 0')
+                ->whereIn($db->quoteName('id'), $ids);
+            foreach ($db->setQuery($query)->loadObjectList() as $parent) {
+                $known[(int) $parent->id] = [(int) $parent->parent_id, (string) $parent->title];
+                $todo[(int) $parent->parent_id] = true;
+            }
+        }
 
         $out = [];
-        foreach ($nested as $row) {
-            foreach ($candidates as $parent) {
-                if ((int) $parent->lft < (int) $row->lft && (int) $parent->rgt > (int) $row->rgt) {
-                    $out[(int) $row->id][] = (string) $parent->title;
-                }
+        foreach ($rows as $row) {
+            $chain = [];
+            $id = (int) $row->parent_id;
+            while (isset($known[$id]) && count($chain) < self::MAX_DEPTH) {
+                array_unshift($chain, $known[$id][1]);
+                $id = $known[$id][0];
+            }
+            if ($chain !== []) {
+                $out[(int) $row->id] = $chain;
             }
         }
 

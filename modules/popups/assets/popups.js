@@ -54,12 +54,14 @@ export const remember = (cfg, { local, session, allowed, now = Date.now() }, con
 /** Device class from the viewport width, with UIkit's breakpoints (@s 640px, @m 960px). */
 export const deviceFor = (width) => (width < 640 ? 'mobile' : width < 960 ? 'tablet' : 'desktop');
 
-/** Browser-side rules: device and schedule. Old configs without these fields always pass. */
+/** Start/End dates. Old configs without them always pass. */
+export const inSchedule = (cfg, now = Date.now()) =>
+  !(cfg.start != null && now < cfg.start) && !(cfg.end != null && now >= cfg.end);
+
+/** Browser-side rules for automatic openings: device and schedule. */
 export const allowedHere = (cfg, { width, now = Date.now() }) => {
   if (Array.isArray(cfg.devices) && !cfg.devices.includes(deviceFor(width))) return false;
-  if (cfg.start != null && now < cfg.start) return false;
-  if (cfg.end != null && now >= cfg.end) return false;
-  return true;
+  return inSchedule(cfg, now);
 };
 
 /** Scroll depth reached? Pages too short to scroll count as reached. */
@@ -318,8 +320,11 @@ function start() {
 
     dialog.addEventListener('close', () => {
       remember(popup.cfg, env());
+      // Non-modal popups: give focus back only when it was inside the popup. The visitor may have
+      // moved on (typing in another field) since it appeared.
+      const hadFocus = popup.shownModal || dialog.contains(document.activeElement);
       emit('close', popup);
-      if (popup.opener?.isConnected) popup.opener.focus();
+      if (hadFocus && popup.opener?.isConnected) popup.opener.focus();
       popup.opener = null;
       if (current === popup) {
         current = null;
@@ -343,6 +348,10 @@ function start() {
     const safeMode = mobileSafe(popup.cfg, { width: window.innerWidth, trigger });
     const modal = isModal(popup.cfg) && !safeMode;
     const automatic = !isManual(trigger);
+    // Links and buttons ignore devices, sources and countries (a click is the visitor's choice),
+    // but not the schedule: an old newsletter link must not open an ended campaign, also from a
+    // cached page. The customizer's "Preview" always opens.
+    if (!automatic && !popup.cfg.preview && !inSchedule(popup.cfg)) return;
     // Never cover YOOtheme's consent banner with an automatic modal: wait for the visitor's choice.
     if (modal && automatic && consentBannerVisible()) {
       whenConsentBannerGone(() => open(popup, trigger, opener));
@@ -376,6 +385,7 @@ function start() {
     dialog.classList.toggle('popups-dialog--safe', safeMode);
 
     popup.opener = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    popup.shownModal = modal; // safe mode shows a modal popup as a bar
     if (modal) {
       current = popup;
       modalsShown++;
@@ -464,6 +474,16 @@ function start() {
     }
   }, true);
 
+  // Escape closes a bar or slide-in when focus is inside it (modals get Escape from <dialog>).
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    const dialog = document.activeElement?.closest?.('dialog[data-popups-dialog][open]');
+    if (dialog && !dialog.matches(':modal')) {
+      event.preventDefault();
+      dialog.close();
+    }
+  });
+
   // "page#key" from another page or a newsletter: open that popup on arrival.
   const fromHash = keyFromHref(location.hash, location.href);
   const linkedPopup = fromHash ? popups.find((p) => p.cfg.key === fromHash) : null;
@@ -518,6 +538,8 @@ function start() {
     } else if (cfg.trigger === 'event' && validEventName(cfg.event)) {
       // May fire many times (each form sent): re-check the cap every time.
       document.addEventListener(cfg.event, (event) => {
+        // Its own popups:close / popups:open would reopen it at once (frequency "every page view").
+        if (event.detail?.key === cfg.key) return;
         if (cfg.selector && !matchesSelector(event.target, cfg.selector)) return;
         if (!capped(cfg, env())) open(popup, 'event');
       });

@@ -28,6 +28,25 @@ All notable changes to this project are documented here. Versions follow [Semant
   sticky headers, below the menu).
 - **Dark styles: the popup takes the theme's background** (`uk-background-default`) instead of a
   fixed white, so light text stays readable.
+- **Links and buttons respect the Start/End dates**: an old newsletter link to `page#popup` no
+  longer opens an ended (or not yet started) campaign, also from a cached page. They still ignore
+  devices, traffic sources and countries: a click is the visitor's choice.
+- **A popup opened by its own `popups:close` event no longer reopens at once** (it could not be
+  dismissed with frequency "every page view").
+- **Bars and slide-ins close with Escape** when focus is inside them; focus goes back to where it
+  was only when it was inside the popup; **the page behind a modal popup no longer scrolls**.
+- **One rule for keys:** a custom "Popup key" keeps its accented letters like a name does
+  (`Promoção` → `popups-promocao`; before, `popups-promo-o`), and common Latin letters are
+  transliterated by a fixed table, so moving to a server with another iconv keeps every key. A
+  custom key with accented letters gets a new link.
+- **Pick lists:** a badly encoded title in the database no longer breaks the whole list (HTTP
+  500); Joomla menu and category paths are read level by level instead of loading most of a big
+  table on every keystroke; screen readers hear each option's group and no longer hear every
+  highlighted option as "selected".
+- **Diagnostics:** when the page context cannot be read (content type, category, language
+  rules), one structured line goes to the PHP error log instead of nothing.
+- **Start date and countries say that the popup's content is in the page's HTML** before that
+  date and in every country: no secrets such as coupon codes there.
 
 ### Added
 

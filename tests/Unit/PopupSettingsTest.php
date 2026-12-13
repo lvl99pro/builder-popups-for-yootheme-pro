@@ -351,3 +351,10 @@ it('names the popup after the builder node name unless an older accessible name 
         // The key comes from the name when no "Popup key" is set.
         ->and(PopupSettings::fromProps(PopupSettings::withName([], 'We are hiring'))->key)->toBe('popups-we-are-hiring');
 });
+
+it('derives the same key from a custom key and from a name, without iconv differences', function () {
+    expect(PopupSettings::fromProps(['popup_key' => 'Promoção'])->key)->toBe('popups-promocao')
+        ->and(PopupSettings::fromProps(['title' => 'Promoção'])->key)->toBe('popups-promocao')
+        ->and(PopupSettings::fromProps(['title' => 'Große Äpfel'])->key)->toBe('popups-grosse-apfel')
+        ->and(PopupSettings::fromProps(['popup_key' => 'black-friday'])->key)->toBe('popups-black-friday');
+});

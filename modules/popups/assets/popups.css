@@ -26,6 +26,9 @@
 
 .popups-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 
+/* The page behind an open modal popup does not scroll (wheel or touch over the backdrop). */
+html:has(.popups-dialog:modal) { overflow: hidden; }
+
 /* Bars are non-modal (show()): the page stays usable, no backdrop. */
 .popups-dialog--bar-bottom,
 .popups-dialog--bar-top {
