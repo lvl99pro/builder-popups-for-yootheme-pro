@@ -211,3 +211,20 @@ Not covered here: the real YOOtheme consent banner, consent on/off (unit-tested 
 no text-field autofocus on touch (only weakly: the close button is focused first), "N days" expiry (unit-tested), the builder UI (checked manually,
 see `../spike/README.md`), the admin screen and Preview button (checked manually 2026-12-11; the Joomla admin page →
 customizer flow once in a headless browser, 2026-12-11).
+
+## Upgrade 0.4.1 → 0.5.0 (WordPress and Joomla)
+
+Manual check on the Horizon demo stacks, 2026-12-12, with the released 0.4.1 zips (sha256
+`1485fe1e…` WordPress, `d0097dd7…` Joomla) and a 0.5.0 build:
+
+1. Install 0.4.1 (Joomla: plugin params emptied, as on a real 0.4.1 site). Collect every popup key
+   from the page HTML (`data-popups-config`) on 26 WordPress and 19 Joomla pages. In a browser,
+   let session-capped popups open and close (`popups-newsletter-offer`; Joomla
+   `popups-promocao-de-verao`, `popups-newsletter`, the site-wide one).
+2. Install 0.5.0 over it, same browser session.
+
+Results: the keys are identical on all 19 Joomla pages and on 25 of 26 WordPress pages (the
+difference is the e2e fixture `ct-pick-tag`, a 0.5 pick-list rule that 0.4.1 ignored and 0.5
+applies, as designed); no session-capped popup opened again; the accented key
+`popups-promocao-de-verao` kept its value; Joomla adopted the existing Site-wide popups article
+(param `site_article` saved) and kept rendering it; the WordPress site-wide page was not modified.
