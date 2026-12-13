@@ -3,11 +3,11 @@
 Popups whose content is a **YOOtheme Pro builder layout**, shown in a native `<dialog>` with
 triggers, frequency caps and accessible defaults. Open source (MIT).
 
-- **Status:** 0.6.0 ([changelog](CHANGELOG.md)). WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0, PHP 8.3+.
+- **Status:** 0.7.0 ([changelog](CHANGELOG.md)). WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0, PHP 8.3+.
 - **Licence:** MIT (GPL-compatible, so it can be combined with WordPress and Joomla). YOOtheme Pro is not included; see `NOTICE`.
 - **Feasibility spike:** [`spike/README.md`](spike/README.md)
 
-## Status — 0.6: WordPress and Joomla (inline element, site-wide popups, triggers, layouts, rules picked from lists, weekly schedule, chained popups, analytics, A/B tests, five languages)
+## Status — 0.7: WordPress and Joomla (inline element, site-wide popups, triggers, layouts, rules picked from lists, weekly schedule, chained popups, analytics, A/B tests, developer API, consent banners, five languages)
 
 | Works | Not yet |
 |---|---|
@@ -15,11 +15,12 @@ triggers, frequency caps and accessible defaults. Open source (MIT).
 | Layouts: modal (small / default / large / expand), **fullscreen**, bar top / bottom, **slide-in** bottom right / left (bars and slide-ins are non-modal and keep focus on the page) | |
 | Triggers: load, delay (waits for a visible tab), scroll %, click selector, `#key` links, `[data-popups-open]`, **exit intent** (top edge; touch: fast scroll up after reading 30 %), **element visible**, **inactivity**, **page event** (e.g. `wpcf7mailsent`, Form Bridge `bfforms:sent`) | WP Rocket (commercial): not tested; the free plugins that rewrite HTML/JS are, see below |
 | Frequency: every view, once per session, don't show again for N days, stop after `[data-popups-convert]` | |
+| **0.7 (developers)**: JavaScript API `window.BuilderPopups` (open, close, isOpen, keys), a server-side hook to hide a popup (WordPress filter `builder_popups_show`, Joomla event `onBuilderPopupsShow`), and consent banners from Complianz, CookieYes or the site's own tool. See [For developers](#for-developers) | |
 | **0.6**: days of the week and hours (site time zone, across midnight), "Then open" another popup on close or after a conversion, "Close by itself after N seconds" (pauses under the pointer), opens on hover, `?popup=key` links, sound and video stop when a popup closes | |
 | **Builder (0.5)**: "Opens" says how the popup opens (a click on a link or button, or by itself: load, delay, scroll, exit intent, element visible, inactivity, page event) with help per choice; only the settings that choice uses are shown; the popup's name is shown in the builder's tree; the card has "Copy link", the schedule with the site's time zone, and a note when site-wide popups can open by themselves on the same page; less common rules sit behind "Show advanced targeting" | |
 | **Site-wide popups**: WordPress: Appearance → Site-wide popups opens the builder on a private page. Joomla: plugin settings → *Manage site-wide popups* opens the builder on an unpublished article (alias `popups-site-wide`). Their Popup elements render on the whole site | |
 | **Rules**: show/hide on URL patterns, on **pages** picked from a list (WordPress; a picked page or a URL pattern is enough, hide lists always win) and, on Joomla, **menu items** picked from a list of every menu (server, cache-safe), devices and start date (browser), end date (both); dates are read in the site timezone | Other languages: add `modules/popups/languages/<locale>.json` (plus `build/joomla/language/<tag>/` for Joomla) |
-| Consent-aware storage; automatic modals wait for YOOtheme's consent banner | Country rule outside Brazil on real Cloudflare (live test ran from BR only) |
+| Consent-aware storage; automatic modals wait for the consent banner: YOOtheme's, Complianz or CookieYes (both checked live on WordPress, 2026-12-13: Complianz 7.5.9 EU opt-in, CookieYes 3.6.0), or one the site registers | Country rule outside Brazil on real Cloudflare (live test ran from BR only) |
 | **Audience** (M5): everyone / only visitors not logged in / only logged-in users, optionally limited to **roles** picked from a list (WordPress roles, Joomla user groups), decided on the server (page caches never serve logged-in users) | Caches configured to serve cached pages to logged-in users (e.g. WP Rocket "user cache") would bypass the audience rule |
 | **Country** (M5), verified live on Cloudflare 2026-12-11 (real `/cdn-cgi/trace` → `loc=BR`, BR popup opened, PT-only stayed closed): show / hide lists, read in the browser from Cloudflare's `/cdn-cgi/trace` or a `<meta name="popups-country">` injected at the edge; unknown country → show-list popups stay closed | |
 | M5 fields checked in the real builder UI (Rules: Visitors, Roles, countries; Advanced: Analytics), 2026-12-11 | |
@@ -110,6 +111,69 @@ To build from source instead: `bin/build.sh all <version>` writes both zips to `
   the dialog gets the class `popups-dialog--safe`.
 - Browser storage (functional): `popups:ab:<test>` (the visitor's A/B number, local with consent,
   else session) and `popups:source` (the visit's traffic source, session).
+
+## For developers
+
+### JavaScript API
+
+`window.BuilderPopups` is ready when `popups:ready` fires on `document` (`detail.keys`). A key may
+be written as `thanks`, `#thanks` or `popups-thanks`.
+
+```js
+BuilderPopups.open('thanks');   // true when it opens or waits its turn; false: unknown, hidden, or outside its dates/days
+BuilderPopups.close('thanks');  // true when it was open; close() closes every open popup
+BuilderPopups.isOpen('thanks'); // boolean
+BuilderPopups.keys();           // keys of the popups on this page
+
+// Code that may run before the plugin's script: queue a function, it gets the API.
+(window.BuilderPopups = window.BuilderPopups || []).push((api) => api.open('thanks'));
+```
+
+An opening by the API counts like a click: no frequency cap, devices or sources, but dates and days
+apply. Its events carry `detail.trigger === 'api'`.
+
+### Hide a popup on the server
+
+Runs after the builder rules, before the popup is rendered (a hidden popup sends nothing to the
+browser). A page cache stores the result like the rest of the page. The popup is
+`['key' => 'popups-…', 'name' => …, 'layout' => …, 'trigger' => …]`.
+
+```php
+// WordPress
+add_filter('builder_popups_show', function (bool $show, array $popup): bool {
+    return $popup['key'] === 'popups-members-offer' ? $show && is_user_logged_in() : $show;
+}, 10, 2);
+```
+
+```php
+// Joomla: a plugin subscribed to onBuilderPopupsShow (Joomla\Event\Event)
+public function onBuilderPopupsShow(Event $event): void
+{
+    if ($event->getArgument('popup')['key'] === 'popups-members-offer') {
+        $event->setArgument('show', false);
+    }
+}
+```
+
+### Consent banners
+
+Detected by themselves, first match wins: the site's own tool, Complianz, CookieYes, YOOtheme's
+consent manager. While a banner is on screen, automatic modals wait. "Don't show again for N days"
+and the A/B number are kept for good only with consent for functional storage (Complianz:
+"preferences"; CookieYes: "functional"), else for the session; analytics need "statistics"
+(CookieYes: "analytics"). A visitor who already chose is not delayed.
+
+Any other tool (any CMS, e.g. a Joomla consent extension): define it before the plugin's script
+and tell it when the choice changes.
+
+```js
+window.BuilderPopupsConsent = {
+  hasConsent: (category) => myTool.allows(category), // 'functional' | 'statistics'; only true counts
+  bannerVisible: () => myTool.bannerIsOpen(),        // optional
+  pending: () => !myTool.ready,                      // optional: wait (at most 3 s) until it knows
+};
+document.dispatchEvent(new Event('popups:consent-change')); // after each choice ('popups:consent-init' when ready)
+```
 
 ---
 

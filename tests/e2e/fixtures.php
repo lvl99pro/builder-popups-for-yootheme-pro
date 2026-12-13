@@ -104,6 +104,31 @@ $v06 = static function (DateTimeZone $tz) use ($popup, $headline, $html, $node, 
 };
 $pages['v06'] = $upsert('popups-e2e-v06', 'Popups e2e 0.6', $page($v06(wp_timezone())));
 
+// 0.7: JS API (window.BuilderPopups), the server-side hook (a test hook hides "gated") and a
+// site-registered consent manager (window.BuilderPopupsConsent).
+$v07 = static fn(DateTimeZone $tz): array => [
+    $host,
+    $html('<script>(window.BuilderPopups = window.BuilderPopups || []).push(function (api) { window.popupsE2eQueued = api.keys(); }); document.addEventListener("popups:ready", function (e) { window.popupsE2eReady = e.detail.keys; });</script>'),
+    $popup(['title' => 'API A', 'trigger' => 'click', 'popup_key' => 'api-a'], [$headline('E2E-API-A')]),
+    $popup(['title' => 'API B', 'trigger' => 'click', 'popup_key' => 'api-b'], [$headline('E2E-API-B')]),
+    $popup(['title' => 'API bar', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'api-bar'], [$headline('E2E-API-BAR')]),
+    $popup(['title' => 'API off', 'trigger' => 'click', 'popup_key' => 'api-off', 'weekdays' => 'custom']
+        + array_fill_keys(array_map(static fn(string $d): string => "weekday_{$d}", array_values(array_diff(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], [strtolower((new DateTimeImmutable('now', $tz))->format('D'))]))), true), [$headline('E2E-API-OFF')]),
+    $popup(['title' => 'Gated', 'trigger' => 'click', 'popup_key' => 'gated'], [$headline('E2E-GATED')]),
+];
+$consent = [
+    $host,
+    $html('<script>window.popupsE2eBanner = true; window.BuilderPopupsConsent = { hasConsent: function (c) { return c === "statistics"; }, bannerVisible: function () { return window.popupsE2eBanner; } };</script>'),
+    $popup(['title' => 'Consent wait', 'trigger' => 'load', 'frequency' => 'days', 'days' => 7, 'popup_key' => 'consent-wait'], [$headline('E2E-CONSENT')]),
+];
+$pages['v07'] = $upsert('popups-e2e-v07', 'Popups e2e 0.7', $page($v07(wp_timezone())));
+$pages['consent'] = $upsert('popups-e2e-consent', 'Popups e2e consent', $page($consent));
+
+// The documented filter, as a site would add it. Delete the file after the run (see README).
+$gate = WP_CONTENT_DIR . '/mu-plugins/popups-e2e-gate.php';
+wp_mkdir_p(dirname($gate));
+file_put_contents($gate, "<?php\n// Builder Popups e2e: hides the popup \"gated\" through the builder_popups_show filter.\nadd_filter('builder_popups_show', static fn(bool \$show, array \$popup): bool => \$popup['key'] === 'popups-gated' ? false : \$show, 10, 2);\n");
+
 // Bottom bar on load, no backdrop, page stays usable.
 $pages['bar'] = $upsert('popups-e2e-bar', 'Popups e2e Bar', $page([
     $host,

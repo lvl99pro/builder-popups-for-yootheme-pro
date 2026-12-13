@@ -121,6 +121,44 @@ async (page) => {
   check('?popup=key opens the popup on arrival', await waitOpen('Week yes', 3000));
   await closeOpen();
 
+  // --- 0.7: JS API, server-side hook, site consent manager -------------------------------------
+  await fresh('v07');
+  await page.waitForFunction(() => window.BuilderPopups && !Array.isArray(window.BuilderPopups), null, { timeout: 4000 }).catch(() => {});
+  const api = (code) => page.evaluate(code);
+  const keys07 = await api(() => window.BuilderPopups.keys());
+  check('api: keys() lists the popups on the page', ['popups-api-a', 'popups-api-b', 'popups-api-bar'].every((k) => keys07.includes(k)), keys07.join(' '));
+  check('api: a function queued before the script ran gets the API', JSON.stringify(await api(() => window.popupsE2eQueued)) === JSON.stringify(keys07));
+  check('api: popups:ready carries the keys', JSON.stringify(await api(() => window.popupsE2eReady)) === JSON.stringify(keys07));
+  check('hook: a popup hidden by the site hook is not rendered', !keys07.includes('popups-gated')
+    && (await api(() => !document.documentElement.innerHTML.includes('E2E-GATED'))));
+  check('api: open() of a hidden popup returns false', (await api(() => window.BuilderPopups.open('gated'))) === false);
+  check('api: open("api-a") opens it and returns true', (await api(() => window.BuilderPopups.open('api-a'))) === true && (await waitOpen('API A', 2000)));
+  check('api: isOpen accepts #key and popups-key', await api(() => window.BuilderPopups.isOpen('#api-a') && window.BuilderPopups.isOpen('popups-api-a') && !window.BuilderPopups.isOpen('api-b')));
+  const openedVia = await api(() => new Promise((resolve) => {
+    document.addEventListener('popups:open', (e) => resolve(e.detail.trigger ?? ''), { once: true });
+    window.BuilderPopups.open('api-bar');
+  }));
+  check('api: open events report trigger "api"', openedVia === 'api', openedVia);
+  check('api: close(key) closes only that one', (await api(() => window.BuilderPopups.close('api-a'))) === true
+    && (await api(() => !window.BuilderPopups.isOpen('api-a') && window.BuilderPopups.isOpen('api-bar'))));
+  await api(() => window.BuilderPopups.open('api-a'));
+  await waitOpen('API A', 2000);
+  check('api: close() closes every open popup', (await api(() => window.BuilderPopups.close())) === true && (await openDialogs()).length === 0);
+  check('api: close() with nothing open returns false', (await api(() => window.BuilderPopups.close())) === false);
+  check('api: open() outside the weekly schedule returns false', (await api(() => window.BuilderPopups.open('api-off'))) === false && (await openDialogs()).length === 0);
+  check('api: unknown key returns false', (await api(() => window.BuilderPopups.open('nope') || window.BuilderPopups.isOpen(42))) === false);
+  check('api: the API object cannot be replaced piecemeal', await api(() => Object.isFrozen(window.BuilderPopups)));
+
+  await fresh('consent');
+  await page.waitForTimeout(1500);
+  check('consent (site manager): an automatic modal waits while its banner shows', (await openDialogs()).length === 0);
+  await api(() => { window.popupsE2eBanner = false; document.dispatchEvent(new Event('popups:consent-change')); });
+  check('consent (site manager): opens once the banner is gone', await waitOpen('Consent wait', 3000));
+  await closeOpen();
+  await page.waitForTimeout(200); // the dialog's close event (which remembers it) is a later task
+  check('consent (site manager): no functional consent → remembered for the session only', await api(() =>
+    sessionStorage.getItem('popups-consent-wait') === '1' && localStorage.getItem('popups-consent-wait') === null));
+
   // --- bar: non-modal, page stays usable -----------------------------------------------------
   await fresh('bar');
   check('bar: opens on load', await waitOpen('Cookie-free notice', 2000));

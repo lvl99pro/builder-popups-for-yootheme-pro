@@ -419,7 +419,7 @@ test('pauseMedia: pauses media, messages YouTube/Vimeo players, reloads YouTube 
     const f = { src, sent: [], set: null };
     f.getAttribute = () => f.src;
     f.setAttribute = (_n, v) => (f.set = v);
-    f.contentWindow = { postMessage: (m) => f.sent.push(m) };
+    f.contentWindow = { postMessage: (m, origin) => f.sent.push([m, origin]) };
     return f;
   };
   const yt = frame('https://www.youtube.com/embed/abc?enablejsapi=1');
@@ -429,9 +429,133 @@ test('pauseMedia: pauses media, messages YouTube/Vimeo players, reloads YouTube 
   const root = { querySelectorAll: (sel) => (sel === 'video, audio' ? [media] : [yt, ytPlain, vimeo, form]) };
   pauseMedia(root);
   assert.deepEqual(calls, ['media']);
-  assert.match(yt.sent[0], /pauseVideo/);
+  assert.match(yt.sent[0][0], /pauseVideo/);
+  assert.equal(yt.sent[0][1], 'https://www.youtube.com', 'only the player origin, never *');
   assert.equal(ytPlain.set, 'https://www.youtube-nocookie.com/embed/abc');
-  assert.match(vimeo.sent[0], /"pause"/);
+  assert.match(vimeo.sent[0][0], /"pause"/);
+  assert.equal(vimeo.sent[0][1], 'https://player.vimeo.com');
   assert.equal(form.set, null);
   assert.equal(form.sent.length, 0);
+  const fake = frame('https://evil.example/?u=youtube.com/embed/x&enablejsapi=1');
+  pauseMedia({ querySelectorAll: (sel) => (sel === 'video, audio' ? [] : [fake]) });
+  assert.equal(fake.sent.length + (fake.set ? 1 : 0), 0, 'a URL merely containing youtube.com/embed is not a player');
+});
+
+// --- 0.7: public API helpers and consent managers ------------------------------------------------
+import { complianzAllows, consentManager, isManual as isManual07, normalizeKey } from '../../modules/popups/assets/popups.js';
+
+// A document whose querySelector matches the selectors listed (exactly as the runtime writes them).
+const fakeDoc = (selectors = [], ids = []) => ({
+  querySelector: (s) => (selectors.includes(s) ? {} : null),
+  getElementById: (id) => (ids.includes(id) ? {} : null),
+});
+
+test('normalizeKey: name, #name and popups-name are the same popup', () => {
+  assert.equal(normalizeKey('thanks'), 'popups-thanks');
+  assert.equal(normalizeKey('#thanks'), 'popups-thanks');
+  assert.equal(normalizeKey(' popups-thanks '), 'popups-thanks');
+  assert.equal(normalizeKey(''), null);
+  assert.equal(normalizeKey('#'), null);
+  assert.equal(normalizeKey(42), null);
+  assert.equal(normalizeKey(undefined), null);
+});
+
+test('isManual: BuilderPopups.open counts as manual (no caps, no delay)', () => {
+  assert.equal(isManual07('api'), true);
+});
+
+test('consentManager: none on a page without a consent tool', () => {
+  assert.equal(consentManager({}, fakeDoc()), null);
+});
+
+test('complianzAllows: allow passes, deny fails, no choice depends on the region type', () => {
+  assert.equal(complianzAllows('allow', 'optin'), true);
+  assert.equal(complianzAllows('deny', 'optout'), false);
+  assert.equal(complianzAllows('', 'optin'), false);
+  assert.equal(complianzAllows('', 'optout'), true);
+  assert.equal(complianzAllows('', 'other'), true);
+  assert.equal(complianzAllows('', 'optout', true), false, 'Do Not Track: only an explicit allow');
+  assert.equal(complianzAllows('allow', 'optout', true), true);
+});
+
+test('consentManager: Complianz maps functional to preferences and reads the banner classes', () => {
+  const cookies = { preferences: 'allow', statistics: 'deny' };
+  const win = { complianz: { consenttype: 'optin' }, cmplz_get_cookie: (name) => cookies[name] ?? '' };
+  const shown = consentManager(win, fakeDoc(['#cmplz-cookiebanner-container, .cmplz-cookiebanner', '.cmplz-cookiebanner.cmplz-show:not(.cmplz-hidden)', '.cmplz-cookiebanner.cmplz-show, .cmplz-cookiebanner.cmplz-dismissed']));
+  assert.equal(shown.name, 'complianz');
+  assert.equal(shown.hasConsent('functional'), true);
+  assert.equal(shown.hasConsent('statistics'), false);
+  assert.equal(shown.bannerVisible(), true);
+  assert.equal(shown.pending(), false);
+  const loading = consentManager(win, fakeDoc(['#cmplz-cookiebanner-container, .cmplz-cookiebanner', '.cmplz-cookiebanner']));
+  assert.equal(loading.pending(), true, 'banner not processed yet');
+  const noBanner = consentManager(win, fakeDoc(['#cmplz-cookiebanner-container, .cmplz-cookiebanner']));
+  assert.equal(noBanner.pending(), false, 'script ran and printed no banner: no wait');
+  const settingsOnly = consentManager({ complianz: { consenttype: 'optin' } }, fakeDoc());
+  assert.equal(settingsOnly?.name, 'complianz', 'deferred script not run yet: its inline settings are enough');
+  assert.equal(settingsOnly.pending(), true);
+  assert.equal(consentManager({}, fakeDoc(['#cmplz-cookiebanner-container, .cmplz-cookiebanner']))?.name, 'complianz');
+  const noScript = consentManager({}, fakeDoc(['#cmplz-cookiebanner-container, .cmplz-cookiebanner']));
+  assert.equal(noScript.hasConsent('functional'), false, 'script not loaded: nothing stored for good');
+  assert.equal(noScript.pending(), true);
+});
+
+test('consentManager: Complianz with Global Privacy Control, when the site honours it', () => {
+  const win = { complianz: { consenttype: 'optout', do_not_track_enabled: true }, cmplz_get_cookie: () => '', navigator: { globalPrivacyControl: true } };
+  assert.equal(consentManager(win, fakeDoc()).hasConsent('statistics'), false);
+  win.complianz.do_not_track_enabled = false;
+  assert.equal(consentManager(win, fakeDoc()).hasConsent('statistics'), true);
+});
+
+test('consentManager: CookieYes maps statistics to analytics; pending until the banner is built or chosen', () => {
+  let state = { isUserActionCompleted: false, categories: { functional: true, analytics: false } };
+  const win = { getCkyConsent: () => state };
+  const before = consentManager(win, fakeDoc([], ['ckyBannerTemplate']));
+  assert.equal(before.name, 'cookieyes');
+  assert.equal(before.pending(), true);
+  assert.equal(before.hasConsent('functional'), true);
+  assert.equal(before.hasConsent('statistics'), false);
+  const built = consentManager(win, fakeDoc(['.cky-consent-container', '.cky-consent-container:not(.cky-hide)'], ['ckyBannerTemplate']));
+  assert.equal(built.pending(), false);
+  assert.equal(built.bannerVisible(), true);
+  state = { isUserActionCompleted: true, categories: { functional: false, analytics: true } };
+  const chosen = consentManager(win, fakeDoc([], ['ckyBannerTemplate']));
+  assert.equal(chosen.pending(), false, 'returning visitor: the banner is never built');
+  assert.equal(chosen.hasConsent('functional'), false);
+  assert.equal(chosen.hasConsent('statistics'), true);
+  win.getCkyConsent = () => {
+    throw new Error('broken');
+  };
+  assert.equal(consentManager(win, fakeDoc()).hasConsent('functional'), false, 'a broken tool fails closed');
+});
+
+test('consentManager: YOOtheme keeps the pre-0.7 behaviour', () => {
+  const element = undefined;
+  const loading = consentManager({}, fakeDoc(['template#consent-banner']));
+  assert.equal(loading.name, 'yootheme');
+  assert.equal(loading.pending(), true);
+  assert.equal(loading.hasConsent('functional'), true, 'not loaded yet: allowed, as before');
+  const ready = consentManager({ yootheme: { consent: { state: {}, element, hasConsent: (c) => c === 'statistics' } } }, fakeDoc(['template#consent-banner']));
+  assert.equal(ready.pending(), false);
+  assert.equal(ready.hasConsent('functional'), false);
+  assert.equal(ready.hasConsent('statistics'), true);
+  assert.equal(ready.bannerVisible(), false);
+});
+
+test('consentManager: a site-registered tool wins over the built-in ones', () => {
+  const win = {
+    BuilderPopupsConsent: { hasConsent: (c) => c === 'functional', bannerVisible: () => true, pending: () => false },
+    getCkyConsent: () => ({}),
+  };
+  const custom = consentManager(win, fakeDoc());
+  assert.equal(custom.name, 'custom');
+  assert.equal(custom.hasConsent('functional'), true);
+  assert.equal(custom.hasConsent('statistics'), false);
+  assert.equal(custom.bannerVisible(), true);
+  assert.equal(custom.pending(), false);
+  assert.deepEqual(custom.events, ['popups:consent-init', 'popups:consent-change']);
+  win.BuilderPopupsConsent = { hasConsent: () => 'yes' };
+  assert.equal(consentManager(win, fakeDoc()).hasConsent('functional'), false, 'only true counts');
+  win.BuilderPopupsConsent = { bannerVisible: () => true };
+  assert.equal(consentManager(win, fakeDoc()).name, 'cookieyes', 'without hasConsent it is ignored');
 });

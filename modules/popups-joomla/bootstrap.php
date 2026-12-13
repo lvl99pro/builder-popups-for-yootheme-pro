@@ -12,6 +12,15 @@ if (!class_exists(\Joomla\CMS\Factory::class)) {
     return [];
 }
 
+// Developers: a plugin listening to onBuilderPopupsShow gets the arguments "show" (bool) and
+// "popup" (['key', 'name', 'layout', 'trigger']); $event->setArgument('show', false) hides it.
+\Popups\Gate::use(static function (bool $show, array $popup): bool {
+    $event = new \Joomla\Event\Event('onBuilderPopupsShow', ['show' => $show, 'popup' => $popup]);
+    \Joomla\CMS\Factory::getApplication()->getDispatcher()->dispatch('onBuilderPopupsShow', $event);
+
+    return (bool) $event->getArgument('show', $show);
+});
+
 return [
     // Live pick lists of the Popup element (field type `popups-picker`); YOOtheme's guard: edit rights (+ CSRF on POST).
     'routes' => [

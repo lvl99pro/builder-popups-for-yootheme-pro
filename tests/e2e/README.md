@@ -144,6 +144,36 @@ Result 2026-12-13 (0.6.0-dev, same stacks): WordPress 124/124, Joomla 127/127 wi
 its pause under the pointer, chain on close and after a conversion, `?popup=key`); picker suite
 (WordPress) 52/52 with the 0.6 panel fields. Pausing video is covered by unit tests only (no network
 for YouTube/Vimeo in the sandbox).
+Video, live by hand (2026-12-13, 0.6.0 on the Horizon WordPress stack, real YouTube and Vimeo
+embeds): closing the popup paused YouTube with `enablejsapi=1` (player state 2), reloaded the
+YouTube embed without it, and paused Vimeo (its `pause` event). Again with 0.7.0-dev, whose messages
+go to the player's own origin instead of `*`: YouTube (nocookie) paused, Vimeo paused.
+Result 2026-12-13 (0.7.0-dev, same stacks): WordPress 141/141, Joomla 144/144 with the pages `v07`
+(JavaScript API: keys, a function queued before the script, `popups:ready`, open/close/isOpen,
+trigger `api`, schedule and unknown keys refused) and `consent` (a site-registered consent
+manager: the modal waits for its banner, storage falls back to the session). The fixtures add the
+server-side hook as a site would: WordPress `mu-plugins/popups-e2e-gate.php` (delete it after the
+run), Joomla a system plugin `popupse2egate` (removed by `cleanup`). Counter-check: with the hook
+removed the popup "gated" is rendered again, on both.
+
+## Consent banners from other plugins (WordPress, manual, 2026-12-13)
+
+Live on the Horizon stack with a page holding one modal popup "on page load", "Don't show again
+for 7 days"; the demo's own site-wide popups closed as they appeared.
+
+| Plugin | Banner waits | Opens after the choice | Accept → kept 7 days | Deny → session only | Returning visitor |
+|---|---|---|---|---|---|
+| CookieYes 3.6.0 (no setup needed) | yes | yes | yes | yes | opens at once (137 ms) |
+| Complianz 7.5.9, region EU (opt-in) | yes | yes | yes | yes | opens at once (66 ms) |
+
+Complianz shows nothing until its wizard ran: for the test, `cmplz_wizard_completed_once` = 1,
+region set with `cmplz_update_option_no_hooks('regions', 'eu')`, its admin page opened once (it
+creates its tables and "Banner A" there), and a temporary mu-plugin returning true from
+`cmplz_site_needs_cookiewarning`. Region US (opt-out) shows a banner too, and the modal waits for it.
+Found and fixed by this test: Complianz prints its banner from a deferred script after the popup
+runtime, so it is now also detected from its inline settings (`window.complianz`). Both plugins
+were uninstalled after; their leftover tables (`wp_cmplz_*`, `wp_cky_*`) and options were deleted
+by hand.
 
 ## Against a static export (Bifrost)
 

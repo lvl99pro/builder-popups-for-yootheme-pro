@@ -110,12 +110,18 @@ export const inWeek = (week, now = Date.now()) => {
 export const inSchedule = (cfg, now = Date.now()) =>
   !(cfg.start != null && now < cfg.start) && !(cfg.end != null && now >= cfg.end) && inWeek(cfg.week, now);
 
+/** A popup key as typed by a person: "thanks", "#thanks" or "popups-thanks" all mean "popups-thanks". */
+export const normalizeKey = (value) => {
+  if (typeof value !== 'string') return null;
+  const key = value.trim().replace(/^#/, '');
+  if (!key) return null;
+  return key.startsWith('popups-') ? key : `popups-${key}`;
+};
+
 /** "?popup=thanks" or "?popup=popups-thanks" from a newsletter or an ad: the popup key, or null. */
 export const keyFromSearch = (search) => {
   try {
-    const value = new URLSearchParams(search).get('popup')?.trim().replace(/^#/, '');
-    if (!value) return null;
-    return value.startsWith('popups-') ? value : `popups-${value}`;
+    return normalizeKey(new URLSearchParams(search).get('popup') ?? '');
   } catch {
     return null;
   }
@@ -130,14 +136,19 @@ export function pauseMedia(root) {
   for (const media of root.querySelectorAll('video, audio')) safe(() => media.pause());
   for (const frame of root.querySelectorAll('iframe[src]')) {
     const src = frame.getAttribute('src') ?? '';
-    if (/youtube(-nocookie)?\.com\/embed\//.test(src)) {
+    // Only the player's own origin may read the message (never "*").
+    const send = (message) => {
+      const origin = safe(() => new URL(src, 'https://invalid.invalid').origin);
+      if (origin) safe(() => frame.contentWindow?.postMessage(message, origin));
+    };
+    if (/^(https?:)?\/\/(www\.)?youtube(-nocookie)?\.com\/embed\//.test(src)) {
       if (/[?&]enablejsapi=1/.test(src)) {
-        safe(() => frame.contentWindow?.postMessage('{"event":"command","func":"pauseVideo","args":""}', '*'));
+        send('{"event":"command","func":"pauseVideo","args":""}');
       } else {
         frame.setAttribute('src', src);
       }
-    } else if (/player\.vimeo\.com\/video\//.test(src)) {
-      safe(() => frame.contentWindow?.postMessage('{"method":"pause"}', '*'));
+    } else if (/^(https?:)?\/\/player\.vimeo\.com\/video\//.test(src)) {
+      send('{"method":"pause"}');
     }
   }
 }
@@ -261,8 +272,11 @@ export const sendAnalytics = (win, name, { key, trigger = '', test = '' }) => {
 
 // --- 0.3: links, Google-safe mode, A/B tests, traffic source ------------------------------------
 
-/** Triggers opened by the visitor (a click, a link, or a popup chained after one): never capped, never delayed. */
-export const isManual = (trigger) => trigger === 'click' || trigger === 'link' || trigger === 'chain';
+/**
+ * Triggers opened by the visitor (a click, a link, a popup chained after one) or by the site's own
+ * code (BuilderPopups.open): never capped, never delayed.
+ */
+export const isManual = (trigger) => trigger === 'click' || trigger === 'link' || trigger === 'chain' || trigger === 'api';
 
 /**
  * The popup key a link points to, when it points to this page: "#key", "/this-page#key" or the
@@ -361,7 +375,7 @@ function start() {
   const env = () => ({
     local: safe(() => window.localStorage),
     session: safe(() => window.sessionStorage),
-    allowed: storageAllowed(window.yootheme?.consent),
+    allowed: storageAllowed(consentManager(window, document)),
   });
 
   let current = null; // the open modal popup, if any
@@ -375,7 +389,7 @@ function start() {
     const detail = { key: popup.cfg.key, ...(popup.cfg.test && { test: popup.cfg.test }), ...extra };
     if (name === 'open') lastTrigger.set(popup.cfg.key, extra.trigger ?? '');
     document.dispatchEvent(new CustomEvent(`popups:${name}`, { detail }));
-    if (popup.cfg.analytics && !popup.cfg.preview && analyticsAllowed(window.yootheme?.consent)) {
+    if (popup.cfg.analytics && !popup.cfg.preview && analyticsAllowed(consentManager(window, document))) {
       sendAnalytics(window, name, { key: detail.key, trigger: lastTrigger.get(detail.key) ?? '', test: popup.cfg.test ?? '' });
     }
   };
@@ -584,6 +598,45 @@ function start() {
   const fromHash = keyFromHref(location.hash, location.href) ?? keyFromSearch(location.search);
   const linkedPopup = fromHash ? popups.find((p) => p.cfg.key === fromHash) : null;
   if (linkedPopup) open(linkedPopup, 'link');
+
+  // Public API for the site's own code: window.BuilderPopups. Keys may be typed with or without
+  // "popups-" and "#". Code that runs before this script can queue functions:
+  // (window.BuilderPopups ||= []).push((api) => api.open('thanks')).
+  const find = (key) => {
+    const wanted = normalizeKey(key);
+    if (!wanted) return null;
+    if (!byKey.get(wanted)?.template.isConnected) scan();
+    const popup = byKey.get(wanted);
+    return popup?.template.isConnected ? popup : null;
+  };
+  const api = Object.freeze({
+    /** Opens a popup (or queues it behind the open one). False when unknown or outside its schedule. */
+    open(key) {
+      const popup = find(key);
+      if (!popup || (!popup.cfg.preview && !inSchedule(popup.cfg))) return false;
+      open(popup, 'api');
+      return true;
+    },
+    /** Closes one popup, or every open one without a key. True when something closed. */
+    close(key) {
+      const targets = key == null ? popups : [find(key)];
+      let closed = false;
+      for (const popup of targets) {
+        if (popup?.dialog?.open) {
+          popup.dialog.close();
+          closed = true;
+        }
+      }
+      return closed;
+    },
+    isOpen: (key) => Boolean(find(key)?.dialog?.open),
+    /** Keys of the popups on this page. */
+    keys: () => (scan(), popups.filter((p) => p.template.isConnected).map((p) => p.cfg.key)),
+  });
+  const queued = window.BuilderPopups;
+  window.BuilderPopups = api;
+  if (Array.isArray(queued)) for (const callback of queued) if (typeof callback === 'function') safe(() => callback(api));
+  document.dispatchEvent(new CustomEvent('popups:ready', { detail: { keys: api.keys() } }));
 
   const source = visitorSource(env().allowed);
 
@@ -837,41 +890,150 @@ function armIdle(seconds, fire) {
   reset();
 }
 
-// --- YOOtheme consent manager (internal, undocumented API: feature-detected, never assumed) -----
-// consent.js clones <template id="consent-banner"> into the page and keeps it as consent.element
-// until the visitor chooses; the choice fires "yootheme:consent.change" on document.
+// --- Consent managers ---------------------------------------------------------------------------
+// Each one answers the same questions: may we store (functional) or measure (statistics), is its
+// banner on screen, and has it decided yet whether to show it. Detected on every call (scripts may
+// load late), first match wins. All of them are third-party code: feature-detected, never assumed.
 
-const consentBannerVisible = () => {
-  const el = window.yootheme?.consent?.element;
-  return el instanceof Element && el.isConnected;
+const hasClass = (doc, selector) => safe(() => doc.querySelector(selector)) != null;
+
+/**
+ * Complianz's own rule (cmplz_has_consent), without its side effects (it writes cookies and fires
+ * events on every call): "allow" passes; no choice yet passes only in opt-out regions; with Do Not
+ * Track or Global Privacy Control (when the site enables it) only an explicit "allow" counts. Functional storage maps to "preferences": Complianz's
+ * "functional" means strictly necessary, and remembering a closed popup is not.
+ */
+export const complianzAllows = (value, consentType, doNotTrack = false) => {
+  if (value === 'allow') return true;
+  if (doNotTrack) return false;
+  return value === '' && (consentType === 'optout' || consentType === 'other');
 };
 
-const whenConsentBannerGone = (callback) => {
+const PROVIDERS = [
+  // A site's own consent tool (any CMS): window.BuilderPopupsConsent = { hasConsent(category),
+  // bannerVisible?(), pending?() }, then dispatch "popups:consent-init" / "popups:consent-change".
+  (win) => {
+    const custom = win.BuilderPopupsConsent;
+    if (!custom || typeof custom.hasConsent !== 'function') return null;
+    return {
+      name: 'custom',
+      hasConsent: (category) => custom.hasConsent(category) === true,
+      bannerVisible: () => safe(() => custom.bannerVisible?.()) === true,
+      pending: () => safe(() => custom.pending?.()) === true,
+      events: ['popups:consent-init', 'popups:consent-change'],
+    };
+  },
+  // Complianz (WordPress): its settings (window.complianz) are printed inline, its deferred script
+  // may run after this one and builds the banner .cmplz-cookiebanner (cmplz-show / cmplz-dismissed)
+  // inside #cmplz-cookiebanner-container.
+  (win, doc) => {
+    const ready = typeof win.cmplz_get_cookie === 'function' && win.complianz;
+    if (!ready && !win.complianz && !hasClass(doc, '#cmplz-cookiebanner-container, .cmplz-cookiebanner')) return null;
+    const category = { functional: 'preferences', statistics: 'statistics' };
+    return {
+      name: 'complianz',
+      hasConsent: (name) =>
+        Boolean(ready) &&
+        complianzAllows(
+          String(safe(() => win.cmplz_get_cookie(category[name] ?? name)) ?? ''),
+          win.complianz.consenttype,
+          Boolean(win.complianz.do_not_track_enabled) && (win.navigator?.doNotTrack === '1' || Boolean(win.navigator?.globalPrivacyControl)),
+        ),
+      bannerVisible: () => hasClass(doc, '.cmplz-cookiebanner.cmplz-show:not(.cmplz-hidden)'),
+      // No banner at all once its script ran (a region without consent rules): nothing to wait for.
+      pending: () =>
+        !ready || (hasClass(doc, '.cmplz-cookiebanner') && !hasClass(doc, '.cmplz-cookiebanner.cmplz-show, .cmplz-cookiebanner.cmplz-dismissed')),
+      events: ['cmplz_cookie_warning_loaded', 'cmplz_banner_status', 'cmplz_status_change'],
+    };
+  },
+  // CookieYes (WordPress): getCkyConsent(); the banner .cky-consent-container is built from
+  // <template id="ckyBannerTemplate"> on DOM ready and hidden with cky-hide (or removed).
+  (win, doc) => {
+    const get = typeof win.getCkyConsent === 'function' ? win.getCkyConsent : null;
+    if (!get && !doc.getElementById?.('ckyBannerTemplate')) return null;
+    const category = { functional: 'functional', statistics: 'analytics' };
+    const state = () => safe(() => get?.()) ?? null;
+    return {
+      name: 'cookieyes',
+      hasConsent: (name) => state()?.categories?.[category[name] ?? name] === true,
+      bannerVisible: () => hasClass(doc, '.cky-consent-container:not(.cky-hide)'),
+      pending: () => !get || (!state()?.isUserActionCompleted && !hasClass(doc, '.cky-consent-container')),
+      events: ['cookieyes_consent_update'],
+    };
+  },
+  // YOOtheme's consent manager (internal, undocumented API): consent.js clones
+  // <template id="consent-banner"> into the page and keeps it as consent.element until the visitor
+  // chooses; the choice fires "yootheme:consent.change" on document.
+  (win, doc) => {
+    const consent = () => win.yootheme?.consent;
+    const template = hasClass(doc, 'template#consent-banner');
+    if (!consent() && !template) return null;
+    return {
+      name: 'yootheme',
+      // Not loaded yet, or no API: allowed, as before 0.7 (the banner wait still applies).
+      hasConsent: (name) => {
+        const c = consent();
+        return !c || typeof c.hasConsent !== 'function' || c.hasConsent(name) === true;
+      },
+      bannerVisible: () => {
+        const el = consent()?.element;
+        return typeof Element !== 'undefined' && el instanceof Element && el.isConnected;
+      },
+      pending: () => template && !consent()?.state,
+      events: ['yootheme:consent.init', 'yootheme:consent.change'],
+    };
+  },
+];
+
+/** The consent manager the page uses, or null when there is none (everything allowed). */
+export const consentManager = (win, doc) => {
+  for (const detect of PROVIDERS) {
+    const found = safe(() => detect(win, doc));
+    if (found) return found;
+  }
+  return null;
+};
+
+const consentBannerVisible = () => consentManager(window, document)?.bannerVisible() === true;
+
+/** Calls `check` on every consent event and DOM change until it returns true (or `timeout` passes). */
+const whenConsent = (check, timeout = 0) => {
   let done = false;
   const finish = () => {
-    if (done || consentBannerVisible()) return;
+    if (done || !check()) return;
     done = true;
     observer.disconnect();
-    callback();
+    clearTimeout(timer);
   };
   const observer = new MutationObserver(finish);
-  observer.observe(document.body, { childList: true, subtree: true });
-  document.addEventListener('yootheme:consent.change', () => setTimeout(finish), { once: true });
-};
-
-/** Runs callback once the consent manager has initialised (or right away if there is none). */
-const afterConsentInit = (callback, timeout = 3000) => {
-  const pending = document.querySelector('template#consent-banner') && !window.yootheme?.consent?.state;
-  if (!pending) return callback();
-  let done = false;
-  const go = () => {
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  for (const name of consentManager(window, document)?.events ?? []) document.addEventListener(name, () => setTimeout(finish));
+  for (const name of ['DOMContentLoaded', 'load']) addEventListener(name, () => setTimeout(finish), { once: true });
+  const timer = timeout ? setTimeout(() => {
     if (!done) {
       done = true;
-      callback();
+      observer.disconnect();
+      check(true);
     }
-  };
-  document.addEventListener('yootheme:consent.init', () => setTimeout(go), { once: true });
-  setTimeout(go, timeout);
+  }, timeout) : null;
+  setTimeout(finish);
+};
+
+const whenConsentBannerGone = (callback) =>
+  whenConsent(() => {
+    if (consentBannerVisible()) return false;
+    callback();
+    return true;
+  });
+
+/** Runs callback once the consent manager knows whether its banner shows (or right away if there is none). */
+const afterConsentInit = (callback, timeout = 3000) => {
+  if (!consentManager(window, document)?.pending()) return callback();
+  whenConsent((force = false) => {
+    if (!force && consentManager(window, document)?.pending()) return false;
+    callback();
+    return true;
+  }, timeout);
 };
 
 function safe(get) {
