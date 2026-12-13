@@ -280,3 +280,81 @@ it('defaults the 0.3 settings to off, and keeps Google-safe mode for modal layou
         ->and(PopupSettings::fromProps(['mobile_safe' => true, 'layout' => 'fullscreen'])->toConfig()['mobileSafe'])->toBeTrue()
         ->and(PopupSettings::fromProps(['mobile_safe' => true, 'layout' => 'bar-bottom'])->toConfig()['mobileSafe'])->toBeFalse();
 });
+
+it('tells a category from a tag with the same slug through the picked `taxonomy:slug` values', function () {
+    // What Page gives a post in the category "news" (WordPress), and a Joomla article in category 12 tagged 7.
+    $wp = new Popups\Page('post', ['news', 'category:news'], 'en');
+    $joomla = new Popups\Page('article', ['12', 'news', 'category:12', '7', 'summer', 'tag:7'], 'en');
+    $at = static fn(array $props, Popups\Page $page): bool => PopupSettings::fromProps($props)->renderableAt('/x', 0, page: $page);
+
+    expect($at(['terms_show_list' => ['category:news']], $wp))->toBeTrue()
+        ->and($at(['terms_show_list' => ['post_tag:news']], $wp))->toBeFalse()
+        ->and($at(['terms_hide_list' => ['post_tag:news']], $wp))->toBeTrue()
+        // Text typed in older versions still matches any taxonomy.
+        ->and($at(['terms_show' => 'news'], $wp))->toBeTrue()
+        ->and($at(['terms_show_list' => ['category:12']], $joomla))->toBeTrue()
+        ->and($at(['terms_show_list' => ['tag:12']], $joomla))->toBeFalse()
+        ->and($at(['terms_show_list' => ['tag:7']], $joomla))->toBeTrue()
+        ->and($at(['terms_show_list' => ['category:7']], $joomla))->toBeFalse();
+});
+
+it('reads the 0.5 pick lists together with text typed in older versions', function () {
+    $post = new Popups\Page('post', ['news'], 'pt_br', 12);
+    $at = static fn(array $props, ?Popups\Page $page = null): bool => PopupSettings::fromProps($props)->renderableAt('/x', 0, page: $page ?? $post);
+
+    expect($at(['types_show_list' => ['page', 'post']]))->toBeTrue()
+        ->and($at(['types_show_list' => ['page']]))->toBeFalse()
+        // The list and the old text add up.
+        ->and($at(['types_show_list' => ['page'], 'types_show' => 'post']))->toBeTrue()
+        ->and($at(['types_hide_list' => ['post']]))->toBeFalse()
+        ->and($at(['terms_show_list' => ['news']]))->toBeTrue()
+        ->and($at(['terms_hide_list' => ['sale'], 'terms_hide' => 'news']))->toBeFalse()
+        ->and($at(['languages_list' => ['pt_BR']]))->toBeTrue()
+        ->and($at(['languages_list' => ['en_US']]))->toBeFalse()
+        // An empty list (the picker's default) is no rule.
+        ->and($at(['types_show_list' => [], 'terms_show_list' => [], 'languages_list' => []]))->toBeTrue();
+
+    $members = ['audience' => 'members'];
+    expect(PopupSettings::fromProps($members + ['roles_list' => ['editor', '8']])->renderableAt('/', 0, true, ['8']))->toBeTrue()
+        ->and(PopupSettings::fromProps($members + ['roles_list' => ['editor'], 'roles' => 'Super Users'])->renderableAt('/', 0, true, ['Super Users']))->toBeTrue()
+        ->and(PopupSettings::fromProps($members + ['roles_list' => ['editor']])->renderableAt('/', 0, true, ['author']))->toBeFalse();
+});
+
+it('shows on the pages picked or on matching URLs, and lets either hide list win', function () {
+    $at = static fn(array $props, string $path, ?int $id): bool => PopupSettings::fromProps($props)->renderableAt($path, 0, page: new Popups\Page('page', [], null, $id));
+
+    expect($at(['pages_show' => ['12', '15']], '/about/', 12))->toBeTrue()
+        ->and($at(['pages_show' => ['12']], '/contact/', 13))->toBeFalse()
+        // A page or a URL pattern: either one is enough.
+        ->and($at(['pages_show' => ['12'], 'show_on' => '/blog/*'], '/blog/hello/', 40))->toBeTrue()
+        ->and($at(['pages_show' => ['12'], 'show_on' => '/blog/*'], '/shop/', 41))->toBeFalse()
+        // Hide lists win over both.
+        ->and($at(['pages_show' => ['12'], 'hide_on' => '/about*'], '/about/', 12))->toBeFalse()
+        ->and($at(['show_on' => '/about*', 'pages_hide' => ['12']], '/about/', 12))->toBeFalse()
+        ->and($at(['pages_hide' => ['12']], '/other/', 13))->toBeTrue()
+        // No page id (archive, search): only the URL patterns can match.
+        ->and($at(['pages_show' => ['12']], '/category/news/', null))->toBeFalse()
+        ->and($at(['pages_show' => ['12'], 'show_on' => '/category/*'], '/category/news/', null))->toBeTrue()
+        // Without page rules nothing changes.
+        ->and($at(['show_on' => '/about*'], '/about/', 12))->toBeTrue()
+        ->and($at([], '/anything/', null))->toBeTrue();
+});
+
+it('names the popup after the builder node name unless an older accessible name is set', function () {
+    expect(PopupSettings::withName([], 'Newsletter offer')['title'])->toBe('Newsletter offer')
+        ->and(PopupSettings::withName(['title' => ''], '  Summer sale ')['title'])->toBe('Summer sale')
+        // A name typed before 0.5 (prop "title") wins while it holds text.
+        ->and(PopupSettings::withName(['title' => 'Old name'], 'New name')['title'])->toBe('Old name')
+        ->and(PopupSettings::withName([], null))->toBe([])
+        ->and(PopupSettings::withName([], '   '))->toBe([])
+        ->and(PopupSettings::withName([], ['not', 'text']))->toBe([])
+        // The key comes from the name when no "Popup key" is set.
+        ->and(PopupSettings::fromProps(PopupSettings::withName([], 'We are hiring'))->key)->toBe('popups-we-are-hiring');
+});
+
+it('derives the same key from a custom key and from a name, without iconv differences', function () {
+    expect(PopupSettings::fromProps(['popup_key' => 'Promoção'])->key)->toBe('popups-promocao')
+        ->and(PopupSettings::fromProps(['title' => 'Promoção'])->key)->toBe('popups-promocao')
+        ->and(PopupSettings::fromProps(['title' => 'Große Äpfel'])->key)->toBe('popups-grosse-apfel')
+        ->and(PopupSettings::fromProps(['popup_key' => 'black-friday'])->key)->toBe('popups-black-friday');
+});

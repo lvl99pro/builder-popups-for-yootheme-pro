@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <extension type="plugin" group="system" method="upgrade">
     <name>PLG_SYSTEM_POPUPS</name>
+    <author>Lucas C.S.</author>
+    <authorEmail>lucascs@protonmail.com</authorEmail>
+    <authorUrl>https://github.com/lucascouts</authorUrl>
     <version>{{VERSION}}</version>
     <description>PLG_SYSTEM_POPUPS_XML_DESCRIPTION</description>
     <creationDate>{{DATE}}</creationDate>
@@ -18,6 +21,9 @@
             <fieldset name="basic">
                 <field name="site_popups" type="note" label="PLG_SYSTEM_POPUPS_SITE_POPUPS_LABEL"
                     description="PLG_SYSTEM_POPUPS_SITE_POPUPS_DESC" />
+                <!-- Id of the Site-wide popups article (SiteArticle::PARAM). Declared so that saving
+                     the plugin settings keeps it: Joomla's Form::filter drops undeclared params. -->
+                <field name="site_article" type="hidden" default="0" filter="integer" />
             </fieldset>
         </fields>
     </config>

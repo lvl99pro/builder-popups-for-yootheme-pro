@@ -102,6 +102,8 @@ async (page) => {
   check('content: own content type hidden → not rendered', !has('ct-type-hide'));
   check('content: own category in the show list renders', has('ct-term-yes'));
   check('content: own category hidden → not rendered', !has('ct-term-hide'));
+  check('content: picked category (taxonomy:slug / category:<id>) renders', has('ct-pick-cat'));
+  check('content: a tag with the same slug / id is a different term → not rendered', !has('ct-pick-tag'));
   check('content: site language (en) renders', has('ct-lang-yes'));
   check('content: other languages only → not rendered', !has('ct-lang-no'));
 

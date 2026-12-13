@@ -8,6 +8,7 @@ use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Session\Session;
 use Joomla\Database\DatabaseInterface;
+use Joomla\Database\ParameterType;
 use Joomla\Registry\Registry;
 use Popups\I18n;
 use YOOtheme\Url;
@@ -23,7 +24,7 @@ final class AdminPage
     public const URL = 'index.php?option=com_ajax&group=system&plugin=popups&format=html';
     private const INTRO = 'Add <strong>Popup</strong> elements to the unpublished <em>Site-wide popups</em> article. Each popup '
         . 'appears on every page of the site unless its <strong>Rules</strong> tab limits it '
-        . '(URLs, devices, start and end dates). Other elements in that article are ignored.';
+        . '(menu items, URLs, languages, visitors, dates and, in advanced targeting, content types, categories and tags, traffic sources and countries). Other elements in that article are ignored.';
 
     public function __construct(private readonly SiteArticle $article) {}
 
@@ -42,9 +43,16 @@ final class AdminPage
             throw new \RuntimeException(I18n::t('Sorry, you are not allowed to edit site-wide popups.'), 403);
         }
 
+        $this->checkInPlugin((int) $user->id);
+
         if ($app->getInput()->getMethod() === 'POST') {
             if (!Session::checkToken()) {
                 throw new \RuntimeException(I18n::t('Invalid form token, reload the page and try again.'), 403);
+            }
+
+            // Creating the article on first use needs the create right too.
+            if ($this->article->find() === null && !$user->authorise('core.create', 'com_content')) {
+                throw new \RuntimeException(I18n::t('Sorry, you are not allowed to edit site-wide popups.'), 403);
             }
 
             $app->redirect($this->customizerUrl($this->article->ensure()->id));
@@ -72,6 +80,34 @@ final class AdminPage
             . '<input type="hidden" name="' . Session::getFormToken() . '" value="1">'
             . '<button type="submit" class="btn btn-primary">' . $escape($label) . '</button>'
             . '</form></div>';
+    }
+
+    /**
+     * The button in the plugin's settings is a plain link: leaving the plugin form through it
+     * skips "Close", so Joomla keeps the plugin checked out (locked) by this user. Release that
+     * lock; never someone else's.
+     */
+    private function checkInPlugin(int $userId): void
+    {
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        $type = 'plugin';
+        $folder = 'system';
+        $element = 'popups';
+
+        $db->setQuery(
+            $db->createQuery()
+                ->update($db->quoteName('#__extensions'))
+                ->set($db->quoteName('checked_out') . ' = NULL')
+                ->set($db->quoteName('checked_out_time') . ' = NULL')
+                ->where($db->quoteName('type') . ' = :type')
+                ->where($db->quoteName('folder') . ' = :folder')
+                ->where($db->quoteName('element') . ' = :element')
+                ->where($db->quoteName('checked_out') . ' = :user')
+                ->bind(':type', $type)
+                ->bind(':folder', $folder)
+                ->bind(':element', $element)
+                ->bind(':user', $userId, ParameterType::INTEGER),
+        )->execute();
     }
 
     private function customizerUrl(int $id): string

@@ -22,6 +22,7 @@ namespace Joomla\Database {
     final class ParameterType
     {
         public const INTEGER = 'int';
+        public const STRING = 'string';
     }
 
     interface QueryInterface
@@ -33,8 +34,8 @@ namespace Joomla\Database {
         public function from(string $table, ?string $alias = null): static;
         public function join(string $type, string $table, ?string $condition = null): static;
         public function where(string $condition): static;
-        /** @param list<int> $values */
-        public function whereIn(string $key, array $values): static;
+        /** @param list<int|string> $values */
+        public function whereIn(string $key, array $values, string $dataType = 'int'): static;
         public function order(string $columns): static;
         public function bind(string $key, mixed &$value, string $dataType = 'string'): static;
     }
@@ -62,9 +63,15 @@ namespace Joomla\CMS\User {
     class User
     {
         public bool $guest = true;
+        public int $id = 0;
         /** @return array<int, int|string> */
         public function getAuthorisedGroups(): array {}
         public function authorise(string $action, ?string $asset = null): bool {}
+    }
+
+    interface UserFactoryInterface
+    {
+        public function loadUserById(int $id): User;
     }
 }
 
@@ -86,7 +93,10 @@ namespace Joomla\CMS\Document {
 }
 
 namespace Joomla\CMS\Application {
-    interface CMSApplicationInterface {}
+    interface CMSApplicationInterface
+    {
+        public function enqueueMessage(string $msg, string $type = 'message'): void;
+    }
 
     abstract class CMSApplication implements CMSApplicationInterface
     {
@@ -110,6 +120,11 @@ namespace Joomla\CMS\Application {
 }
 
 namespace Joomla\CMS\Language {
+    abstract class Text
+    {
+        public static function _(string $string): string {}
+    }
+
     class Language
     {
         public function getTag(): string {}
@@ -181,3 +196,19 @@ namespace Joomla\Event {
         public static function getSubscribedEvents(): array;
     }
 }
+
+namespace Joomla\CMS\Log {
+    class Log
+    {
+        public const ERROR = 8;
+
+        public static function add(string $entry, int $priority = 64, string $category = ''): void {}
+
+        /**
+         * @param array<string, mixed> $options
+         * @param list<string> $categories
+         */
+        public static function addLogger(array $options, int $priorities = 30719, array $categories = [], bool $exclude = false): void {}
+    }
+}
+

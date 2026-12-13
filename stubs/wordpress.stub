@@ -14,6 +14,24 @@ final class WP_Term
 {
     public int $term_id;
     public string $slug;
+    public string $name;
+    public string $taxonomy;
+}
+
+final class WP_Post_Type
+{
+    public string $label;
+}
+
+final class WP_Taxonomy
+{
+    public string $label;
+}
+
+final class WP_Roles
+{
+    /** @return array<string, string> */
+    public function get_names(): array {}
 }
 
 class WP_Error
@@ -41,6 +59,8 @@ function restore_current_blog(): bool {}
  * @return int|WP_Error
  */
 function wp_insert_post(array $postarr, bool $wp_error = false): int|WP_Error {}
+/** @param array<string, mixed> $postarr */
+function wp_update_post(array $postarr, bool $wp_error = false): int|WP_Error {}
 /** @phpstan-assert-if-true WP_Error $thing */
 function is_wp_error(mixed $thing): bool {}
 function get_queried_object(): object|null {}
@@ -64,6 +84,9 @@ function is_feed(): bool {}
 function get_queried_object_id(): int {}
 function get_permalink(int|WP_Post $post = 0): string|false {}
 function admin_url(string $path = ''): string {}
+function plugin_basename(string $file): string {}
+/** @param list<string>|null $protocols */
+function esc_url(string $url, ?array $protocols = null, string $context = 'display'): string {}
 /** @param callable $callback */
 function add_theme_page(string $page_title, string $menu_title, string $capability, string $menu_slug, $callback = ''): string|false {}
 /** @param callable $callback */
@@ -87,3 +110,38 @@ final class WP_User
     public array $roles = [];
 }
 function wp_get_current_user(): WP_User {}
+
+/**
+ * @param array<string, mixed> $args
+ *
+ * @return list<WP_Post>
+ */
+function get_posts(array $args = []): array {}
+/** @return list<int> */
+function get_post_ancestors(int|WP_Post $post): array {}
+/**
+ * @param array<string, mixed> $args
+ * @return array<string, WP_Post_Type> */
+function get_post_types(array $args = [], string $output = 'names'): array {}
+/**
+ * @param array<string, mixed> $args
+ * @return array<string, WP_Taxonomy> */
+function get_taxonomies(array $args = [], string $output = 'names'): array {}
+/**
+ * @param array<string, mixed> $args
+ * @return list<WP_Term>|WP_Error */
+function get_terms(array $args = []): array|WP_Error {}
+/** @return list<int> */
+function get_ancestors(int $object_id = 0, string $object_type = '', string $resource_type = ''): array {}
+function wp_roles(): WP_Roles {}
+function translate_user_role(string $name, string $domain = 'default'): string {}
+/**
+ * @param array<string, mixed> $args
+ * @return list<string> */
+function pll_languages_list(array $args = []): array {}
+
+function get_the_title(int|WP_Post $post = 0): string {}
+
+function get_term(int $term, string $taxonomy = ''): WP_Term|WP_Error|null {}
+
+

@@ -113,6 +113,9 @@ $contentPost = wp_insert_post([
         $popup(['title' => 'CT type hide', 'trigger' => 'click', 'popup_key' => 'ct-type-hide', 'types_hide' => 'post'], [$headline('CT')]),
         $popup(['title' => 'CT term yes', 'trigger' => 'click', 'popup_key' => 'ct-term-yes', 'terms_show' => 'other, popups-e2e-cat'], [$headline('CT')]),
         $popup(['title' => 'CT term hide', 'trigger' => 'click', 'popup_key' => 'ct-term-hide', 'terms_hide' => 'popups-e2e-cat'], [$headline('CT')]),
+        // 0.5 pick list values name one term: the category, not a tag with the same slug / id.
+        $popup(['title' => 'CT pick category', 'trigger' => 'click', 'popup_key' => 'ct-pick-cat', 'terms_show_list' => ['category:popups-e2e-cat']], [$headline('CT')]),
+        $popup(['title' => 'CT pick tag', 'trigger' => 'click', 'popup_key' => 'ct-pick-tag', 'terms_show_list' => ['post_tag:popups-e2e-cat']], [$headline('CT')]),
         $popup(['title' => 'CT lang yes', 'trigger' => 'click', 'popup_key' => 'ct-lang-yes', 'languages' => 'en'], [$headline('CT')]),
         $popup(['title' => 'CT lang no', 'trigger' => 'click', 'popup_key' => 'ct-lang-no', 'languages' => 'pt, zz'], [$headline('CT')]),
     ]])),

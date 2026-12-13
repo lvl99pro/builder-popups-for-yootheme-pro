@@ -60,3 +60,18 @@ class Path
  * @return T
  */
 function app(string $id) {}
+
+namespace YOOtheme\Http;
+
+class Request
+{
+    public function getQueryParam(string $key, mixed $default = null): mixed {}
+
+    /** The parsed body first, then the query string. */
+    public function getParam(string $key, mixed $default = null): mixed {}
+}
+
+class Response
+{
+    public function withJson(mixed $data): static {}
+}

@@ -54,12 +54,14 @@ export const remember = (cfg, { local, session, allowed, now = Date.now() }, con
 /** Device class from the viewport width, with UIkit's breakpoints (@s 640px, @m 960px). */
 export const deviceFor = (width) => (width < 640 ? 'mobile' : width < 960 ? 'tablet' : 'desktop');
 
-/** Browser-side rules: device and schedule. Old configs without these fields always pass. */
+/** Start/End dates. Old configs without them always pass. */
+export const inSchedule = (cfg, now = Date.now()) =>
+  !(cfg.start != null && now < cfg.start) && !(cfg.end != null && now >= cfg.end);
+
+/** Browser-side rules for automatic openings: device and schedule. */
 export const allowedHere = (cfg, { width, now = Date.now() }) => {
   if (Array.isArray(cfg.devices) && !cfg.devices.includes(deviceFor(width))) return false;
-  if (cfg.start != null && now < cfg.start) return false;
-  if (cfg.end != null && now >= cfg.end) return false;
-  return true;
+  return inSchedule(cfg, now);
 };
 
 /** Scroll depth reached? Pages too short to scroll count as reached. */
@@ -279,6 +281,7 @@ function start() {
   });
 
   let current = null; // the open modal popup, if any
+  let handover = null; // a popup opened from a link inside the current one: opens as soon as it closes
   const queue = []; // modal requests waiting for the current one to close, by priority
   const batch = []; // automatic modal requests made at the same moment, opened by priority
   let modalsShown = 0; // modal popups opened on this page view (for "skip if another opened")
@@ -317,13 +320,17 @@ function start() {
 
     dialog.addEventListener('close', () => {
       remember(popup.cfg, env());
+      // Non-modal popups: give focus back only when it was inside the popup. The visitor may have
+      // moved on (typing in another field) since it appeared.
+      const hadFocus = popup.shownModal || dialog.contains(document.activeElement);
       emit('close', popup);
-      if (popup.opener?.isConnected) popup.opener.focus();
+      if (hadFocus && popup.opener?.isConnected) popup.opener.focus();
       popup.opener = null;
       if (current === popup) {
         current = null;
-        const next = queue.shift();
-        if (next) open(next.popup, next.trigger, null, true);
+        const next = handover ?? queue.shift();
+        handover = null;
+        if (next) open(next.popup, next.trigger, next.opener ?? null, true);
       }
     });
 
@@ -341,6 +348,10 @@ function start() {
     const safeMode = mobileSafe(popup.cfg, { width: window.innerWidth, trigger });
     const modal = isModal(popup.cfg) && !safeMode;
     const automatic = !isManual(trigger);
+    // Links and buttons ignore devices, sources and countries (a click is the visitor's choice),
+    // but not the schedule: an old newsletter link must not open an ended campaign, also from a
+    // cached page. The customizer's "Preview" always opens.
+    if (!automatic && !popup.cfg.preview && !inSchedule(popup.cfg)) return;
     // Never cover YOOtheme's consent banner with an automatic modal: wait for the visitor's choice.
     if (modal && automatic && consentBannerVisible()) {
       whenConsentBannerGone(() => open(popup, trigger, opener));
@@ -350,6 +361,16 @@ function start() {
     if (modal && automatic && popup.cfg.skipIfShown && modalsShown > 0 && current !== popup) return;
     // One modal at a time: later ones wait for the current one to close, by priority.
     if (modal && current && current !== popup) {
+      // A link or button inside the open popup ("See the offer") swaps popups at once instead of
+      // waiting for this one to close. Focus later returns to what opened the first popup: the
+      // link that opened the second one is gone with it.
+      if (!automatic && opener && current.dialog?.contains(opener)) {
+        const previous = current;
+        handover = { popup, trigger, opener: previous.opener };
+        previous.opener = null;
+        previous.dialog.close();
+        return;
+      }
       enqueue(queue, { popup, trigger });
       return;
     }
@@ -364,6 +385,7 @@ function start() {
     dialog.classList.toggle('popups-dialog--safe', safeMode);
 
     popup.opener = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    popup.shownModal = modal; // safe mode shows a modal popup as a bar
     if (modal) {
       current = popup;
       modalsShown++;
@@ -452,6 +474,16 @@ function start() {
     }
   }, true);
 
+  // Escape closes a bar or slide-in when focus is inside it (modals get Escape from <dialog>).
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    const dialog = document.activeElement?.closest?.('dialog[data-popups-dialog][open]');
+    if (dialog && !dialog.matches(':modal')) {
+      event.preventDefault();
+      dialog.close();
+    }
+  });
+
   // "page#key" from another page or a newsletter: open that popup on arrival.
   const fromHash = keyFromHref(location.hash, location.href);
   const linkedPopup = fromHash ? popups.find((p) => p.cfg.key === fromHash) : null;
@@ -506,6 +538,8 @@ function start() {
     } else if (cfg.trigger === 'event' && validEventName(cfg.event)) {
       // May fire many times (each form sent): re-check the cap every time.
       document.addEventListener(cfg.event, (event) => {
+        // Its own popups:close / popups:open would reopen it at once (frequency "every page view").
+        if (event.detail?.key === cfg.key) return;
         if (cfg.selector && !matchesSelector(event.target, cfg.selector)) return;
         if (!capped(cfg, env())) open(popup, 'event');
       });
@@ -697,6 +731,29 @@ export function markDuplicateLinks(root) {
   }
 }
 
+// Customizer: "Copy link" on a popup card copies the card's real link (#key, made on the server).
+// The Clipboard API needs a secure context (https or localhost); without it the link is selected
+// so Ctrl/Cmd+C copies it. Resolves true when the clipboard took it.
+export async function copyLink(button, win = window) {
+  const code = button.closest('.popups-preview__row')?.querySelector('code.popups-preview__link');
+  const link = code?.textContent ?? '';
+  if (!link) return false;
+  button.dataset.popupsLabel ??= button.textContent;
+  try {
+    await win.navigator.clipboard.writeText(link);
+    button.textContent = button.dataset.popupsCopied || button.dataset.popupsLabel;
+    win.setTimeout(() => (button.textContent = button.dataset.popupsLabel), 2000);
+    return true;
+  } catch {
+    const range = win.document.createRange();
+    range.selectNodeContents(code);
+    const selection = win.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    return false;
+  }
+}
+
 if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
   else start();
@@ -706,5 +763,11 @@ if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check, { once: true });
     else check();
     new MutationObserver(check).observe(document.documentElement, { childList: true, subtree: true });
+    document.addEventListener('click', (event) => {
+      const button = event.target instanceof Element ? event.target.closest('[data-popups-copy]') : null;
+      if (!button) return;
+      event.preventDefault();
+      copyLink(button);
+    });
   }
 }

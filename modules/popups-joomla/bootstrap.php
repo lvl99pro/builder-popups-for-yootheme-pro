@@ -13,6 +13,13 @@ if (!class_exists(\Joomla\CMS\Factory::class)) {
 }
 
 return [
+    // Live pick lists of the Popup element (field type `popups-picker`); YOOtheme's guard: edit rights (+ CSRF on POST).
+    'routes' => [
+        ['get', '/popups/options', [BuilderOptions::class, 'search']],
+        // Names of the picks, in batches: too many for a URL (HTTP 414 from ~600 picks).
+        ['post', '/popups/options', [BuilderOptions::class, 'search']],
+    ],
+
     'actions' => [
         // Before the head is compiled, so the popup assets still reach it.
         'onBeforeRender' => [RenderSitePopups::class => '@render'],
@@ -24,6 +31,7 @@ return [
 
     'services' => [
         SiteArticle::class => fn(): SiteArticle => new SiteArticle(),
+        \Popups\SiteContent::class => fn(SiteArticle $article): \Popups\SiteContent => new JoomlaSiteContent($article),
         AdminPage::class => fn(SiteArticle $article): AdminPage => new AdminPage($article),
         RenderSitePopups::class => fn(SiteArticle $article, Builder $builder, Config $config): RenderSitePopups => new RenderSitePopups($article, $builder, $config),
     ],

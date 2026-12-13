@@ -3,22 +3,23 @@
 Popups whose content is a **YOOtheme Pro builder layout**, shown in a native `<dialog>` with
 triggers, frequency caps and accessible defaults. Open source (MIT).
 
-- **Status:** 0.4.1 ([changelog](CHANGELOG.md)). WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0, PHP 8.1+.
+- **Status:** 0.5.0 ([changelog](CHANGELOG.md)). WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0, PHP 8.3+.
 - **Licence:** MIT (GPL-compatible, so it can be combined with WordPress and Joomla). YOOtheme Pro is not included; see `NOTICE`.
 - **Feasibility spike:** [`spike/README.md`](spike/README.md)
 
-## Status — 0.4: WordPress and Joomla (inline element, site-wide popups, triggers, layouts, rules, analytics, A/B tests, five languages)
+## Status — 0.5: WordPress and Joomla (inline element, site-wide popups, triggers, layouts, rules picked from lists, analytics, A/B tests, five languages)
 
 | Works | Not yet |
 |---|---|
 | **Popup** element: nested builder layout; tabs Content / Settings / Rules / Advanced | |
 | Layouts: modal (small / default / large / expand), **fullscreen**, bar top / bottom, **slide-in** bottom right / left (bars and slide-ins are non-modal and keep focus on the page) | |
 | Triggers: load, delay (waits for a visible tab), scroll %, click selector, `#key` links, `[data-popups-open]`, **exit intent** (top edge; touch: fast scroll up after reading 30 %), **element visible**, **inactivity**, **page event** (e.g. `wpcf7mailsent`, Form Bridge `bfforms:sent`) | WP Rocket (commercial): not tested; the free plugins that rewrite HTML/JS are, see below |
-| Frequency: every view, once per session, every N days, stop after `[data-popups-convert]` | |
+| Frequency: every view, once per session, don't show again for N days, stop after `[data-popups-convert]` | |
+| **Builder (0.5)**: "Opens" says how the popup opens (a click on a link or button, or by itself: load, delay, scroll, exit intent, element visible, inactivity, page event) with help per choice; only the settings that choice uses are shown; the popup's name is shown in the builder's tree; the card has "Copy link", the schedule with the site's time zone, and a note when site-wide popups can open by themselves on the same page; less common rules sit behind "Show advanced targeting" | |
 | **Site-wide popups**: WordPress: Appearance → Site-wide popups opens the builder on a private page. Joomla: plugin settings → *Manage site-wide popups* opens the builder on an unpublished article (alias `popups-site-wide`). Their Popup elements render on the whole site | |
-| **Rules**: show/hide on URL patterns and, on Joomla, **menu items** picked from a list of every menu (server, cache-safe), devices and start date (browser), end date (both); dates are read in the site timezone | Other languages: add `modules/popups/languages/<locale>.json` (plus `build/joomla/language/<tag>/` for Joomla) |
+| **Rules**: show/hide on URL patterns, on **pages** picked from a list (WordPress; a picked page or a URL pattern is enough, hide lists always win) and, on Joomla, **menu items** picked from a list of every menu (server, cache-safe), devices and start date (browser), end date (both); dates are read in the site timezone | Other languages: add `modules/popups/languages/<locale>.json` (plus `build/joomla/language/<tag>/` for Joomla) |
 | Consent-aware storage; automatic modals wait for YOOtheme's consent banner | Country rule outside Brazil on real Cloudflare (live test ran from BR only) |
-| **Audience** (M5): everyone / only visitors not logged in / only logged-in users, optionally limited to **roles** (WordPress roles, Joomla groups by name or id), decided on the server (page caches never serve logged-in users) | Caches configured to serve cached pages to logged-in users (e.g. WP Rocket "user cache") would bypass the audience rule |
+| **Audience** (M5): everyone / only visitors not logged in / only logged-in users, optionally limited to **roles** picked from a list (WordPress roles, Joomla user groups), decided on the server (page caches never serve logged-in users) | Caches configured to serve cached pages to logged-in users (e.g. WP Rocket "user cache") would bypass the audience rule |
 | **Country** (M5), verified live on Cloudflare 2026-12-11 (real `/cdn-cgi/trace` → `loc=BR`, BR popup opened, PT-only stayed closed): show / hide lists, read in the browser from Cloudflare's `/cdn-cgi/trace` or a `<meta name="popups-country">` injected at the edge; unknown country → show-list popups stay closed | |
 | M5 fields checked in the real builder UI (Rules: Visitors, Roles, countries; Advanced: Analytics), 2026-12-11 | |
 | **Analytics** (M5, opt-in per popup): open / close / convert forwarded to the site's own GTM / gtag, Matomo, Plausible or Umami; with YOOtheme's consent banner only after "statistics" is accepted | |
@@ -29,7 +30,7 @@ triggers, frequency caps and accessible defaults. Open source (MIT).
 | **Static export (Bifrost)**: the full e2e suite passes on an exported copy: WordPress 42/42 (M2), Joomla 109/109 with 0.3.0 served by Bifrost's Worker (`wrangler dev`, local; the test articles are query routes), 2026-12-11 | |
 | **Page cache (WP Super Cache 3.1.5)**: 42/42 with the cache on; popups open on HTML verified as served from the cache | |
 | **Plugins that rewrite HTML/JS** (2026-12-11, 73/73 each): Autoptimize 3.1.17 (HTML/JS/CSS minify + aggregate, inline JS deferred), LiteSpeed Cache 7.9.4 (JS/CSS combine + "delay JS"), W3 Total Cache 2.11.1 (disk page cache served by Apache + minify) | |
-| **Content rules** (0.2): show/hide on content types (WordPress post types; Joomla `article`, `category`, `featured` or a component), show/hide for categories and tags (any taxonomy; Joomla aliases or ids), and show-only languages (Polylang, WPML or the site locale; Joomla's language tag; `pt` covers `pt_BR`). Decided on the server for the page being viewed, so also for site-wide popups; an unknown value fails a show list | |
+| **Content rules** (0.2; pick lists since 0.5): show/hide on content types (WordPress post types; Joomla `article`, `category`, `featured` or a component), show/hide for categories and tags (any taxonomy; picked as `taxonomy:slug` on WordPress and `category:<id>` / `tag:<id>` on Joomla, so a category and a tag with the same slug stay apart; plain slugs, aliases or ids typed in older versions match any taxonomy), and show-only languages (Polylang, WPML or the site locale; Joomla's language tag; `pt` covers `pt_BR`). Decided on the server for the page being viewed, so also for site-wide popups; an unknown value fails a show list. Since 0.5 each rule is a searchable multi-select of the site's own pages, content types, categories and tags, languages and roles, loaded while you type from a customizer-only route (`popups/options`, editors of the theme only), so new items show up without a reload; each item shows its id (faded) and its parents' path, and a search lists at most 50 matches; text typed in older versions keeps working and stays visible under the list until it is cleared | |
 | **Translations** (0.2; German, Spanish and French since 0.4): builder labels, site and admin strings in Brazilian Portuguese, German, Spanish and French; one JSON file per locale in `modules/popups/languages/`, the same format as YOOtheme's. Checked in the real builder with the official de/es/fr language packs on WordPress and Joomla, 2026-12-11 | |
 | **Uninstall** (0.2): the Site-wide popups page / article goes to the trash (recoverable), the WordPress option is deleted | |
 | **Form Bridge** end to end (2026-12-11): a real bridged form sends, `bfforms:sent` opens the popup (`tests/e2e/run.sh form-bridge`, 7/7, again with 0.3.0): Contact Form 7 on WordPress, Convert Forms 5.2.7 on Joomla | |
@@ -76,7 +77,7 @@ spike/                       throwaway spike, kept for reference (not packaged)
 
 ## Develop
 
-Requires PHP ≥ 8.1, Composer and Node ≥ 22.
+Requires PHP ≥ 8.3, Composer and Node ≥ 22.
 
 ```bash
 composer install

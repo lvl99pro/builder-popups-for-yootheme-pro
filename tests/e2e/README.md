@@ -48,6 +48,54 @@ the Forms fixture `tests/Unit/fixtures/convertforms-5.2.7-all-types.json` and a 
 article. Result with the 0.2.0 zips: 7/7 on both; again with 0.3.0 (2026-12-11), 7/7 on both (Joomla:
 the conversion was saved; no notification mail reached `/tmp/joomla-mail.eml` this time).
 
+## Rule pick lists in the customizer (WordPress and Joomla)
+
+`tests/e2e/run.sh picker` logs in as an administrator (`POPUPS_E2E_LOGIN=user:password`), opens
+the customizer and checks the route `popups/options` (search, unknown source, malformed input,
+**401 for a visitor without a session**, WordPress pages searched in the database, a page found
+by its id, term values unique per taxonomy (`taxonomy:slug`, Joomla `category:<id>`/`tag:<id>`),
+Joomla user groups with their path, **600 picks sent by POST answered with 200** (a GET that long
+is an HTTP 414)) and the field
+`popups-picker`, mounted with YOOtheme's own Vue and field registry: typing lists matches, Enter
+before the answer picks nothing, arrows/Enter/Escape/Backspace, ARIA combobox attributes, and
+removing many: mark picks (aria-pressed) then "Remove selected", "Clear all" (asks first;
+cancelling keeps the picks). playwright-cli takes over native dialogs, so the suite replaces
+`window.confirm`. Cache: repeating a search and opening a field whose picks were already seen make
+no request (counted with Playwright's request event). Many picks: 30 picks show 20 chips, "Show
+all" shows 30, "Filter picked" narrows them. Also: the faded id before each option, the
+`aria-live` results count, and that YOOtheme still provides what the field uses (`$fields`,
+`FieldText.extends`, `yootheme.http`, Vue 2). On
+WordPress it needs the fixture page "Popups e2e Delay". On Joomla pass the customizer path with
+the template style id, e.g. `POPUPS_E2E_BASE=http://localhost:8090 POPUPS_E2E_URLS=<any {} file>
+POPUPS_E2E_CUSTOMIZER='/administrator/index.php?option=com_ajax&templateStyle=9&p=customizer&format=html'`.
+A fresh browser gets Joomla's welcome Guided Tour, which sends the next admin page back to the
+dashboard once; the suite retries. The builder tree is clicked through on WordPress only (see
+below); on Joomla the panel is not covered by this suite.
+
+On WordPress the suite also opens the Popup element through the builder tree (fixture page
+"Popups e2e Delay") and checks its panel: "Popup name", "Opens" with only the delay field, Devices
+in Settings, and empty advanced rules hidden until "Show advanced targeting" (ticked, never saved).
+
+Menu items (`source=menu`): on Joomla grouped by menu, valued by id, a pick found again by id; on
+WordPress the source answers nothing.
+
+Results on the Horizon demo stacks (YOOtheme Pro 5.0.58), 2026-12-12: WordPress 48/48, Joomla 38/38
+with 2 skipped (no fixture page in this suite: "Copy link" and the builder panel). "Copy link" on a preview card is checked on WordPress
+(customizer opened on the fixture page "Popups e2e Delay", clipboard read back); on Joomla this
+suite has no fixture page, so it prints `SKIP` and does not count it. `run.sh` shows a result with
+`skip: true` as SKIP and leaves it out of the total. The Settings tab ("Opens", help per choice, hidden
+fields) and "Popup name" shown in the builder tree (and used by the preview card and the link)
+were checked by hand on WordPress through the builder tree, 2026-12-12.
+Screenshot check by hand inside the customizer (2026-12-12): ids faded before the names, list
+scrolls, results count hidden. Not seen on screen: the "More results" notice (the demo has fewer
+than 50 matching pages; covered by the unit tests).
+
+Cost, measured 2026-12-12 on WordPress with 3,035 pages and 3,000 tags (generated, then deleted):
+one answer of the route takes 3.2 ms and ~0.25 MB for pages, 1.7 ms and ~0.15 MB for tags (it was
+18.6 ms and 7.9 MB before tags were searched in the database); the whole request seen by the
+browser, WordPress boot included, has a median of 11 ms. Requests are debounced (250 ms), each answer is kept 5 minutes in the browser (shared by the
+fields), and the script is 5.6 KB gzipped, loaded only in the customizer; nothing runs on the site.
+
 ## Country rule on real Cloudflare (manual, 2026-12-11)
 
 The e2e mocks `/cdn-cgi/trace`. Once, live: a Cloudflare quick tunnel (`cloudflared tunnel --url`,
@@ -87,7 +135,8 @@ settings (e.g. a YOOtheme starter: `sef_ids` 0, `sef_rewrite` on), set `sef_ids`
 `/<id>-<alias>` path does not match the `*/popups-e2e-site-a*` rules, and the 301 from `/index.php/…`
 drops the `https://` referrer the source check sends. Both fixtures overwrite the site-wide
 page/article, and `cleanup` deletes the Joomla one: back them up first on a site that has its own.
-Result 2026-12-12 (0.4.1-dev, Horizon starters, YOOtheme 5.0.58): WordPress 108/108, Joomla 111/111.
+Result 2026-12-12 (0.5.0-dev, Horizon starters, YOOtheme 5.0.58): WordPress 110/110, Joomla 113/113
+(with the picked category vs same-slug tag scenario).
 
 ## Against a static export (Bifrost)
 
@@ -162,3 +211,20 @@ Not covered here: the real YOOtheme consent banner, consent on/off (unit-tested 
 no text-field autofocus on touch (only weakly: the close button is focused first), "N days" expiry (unit-tested), the builder UI (checked manually,
 see `../spike/README.md`), the admin screen and Preview button (checked manually 2026-12-11; the Joomla admin page →
 customizer flow once in a headless browser, 2026-12-11).
+
+## Upgrade 0.4.1 → 0.5.0 (WordPress and Joomla)
+
+Manual check on the Horizon demo stacks, 2026-12-12, with the released 0.4.1 zips (sha256
+`1485fe1e…` WordPress, `d0097dd7…` Joomla) and a 0.5.0 build:
+
+1. Install 0.4.1 (Joomla: plugin params emptied, as on a real 0.4.1 site). Collect every popup key
+   from the page HTML (`data-popups-config`) on 26 WordPress and 19 Joomla pages. In a browser,
+   let session-capped popups open and close (`popups-newsletter-offer`; Joomla
+   `popups-promocao-de-verao`, `popups-newsletter`, the site-wide one).
+2. Install 0.5.0 over it, same browser session.
+
+Results: the keys are identical on all 19 Joomla pages and on 25 of 26 WordPress pages (the
+difference is the e2e fixture `ct-pick-tag`, a 0.5 pick-list rule that 0.4.1 ignored and 0.5
+applies, as designed); no session-capped popup opened again; the accented key
+`popups-promocao-de-verao` kept its value; Joomla adopted the existing Site-wide popups article
+(param `site_article` saved) and kept rendering it; the WordPress site-wide page was not modified.

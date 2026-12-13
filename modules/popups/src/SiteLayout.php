@@ -11,6 +11,15 @@ namespace Popups;
 final class SiteLayout
 {
     /**
+     * Content of a new Site-wide popups page/article: one empty section, row and column, so the
+     * builder opens ready to add a Popup element instead of asking for a new layout first.
+     */
+    public const STARTER = '<!-- {"type":"layout","children":[{"type":"section","props":{},"children":[{"type":"row","children":[{"type":"column","props":{}}]}]}]} -->';
+
+    /** What versions before 0.5 created; the builder showed "New Layout" for it. */
+    public const EMPTY = '<!-- {"type":"layout","children":[]} -->';
+
+    /**
      * Builder JSON stored in a CMS content field as `<!-- {json} -->` (YOOtheme's format). The
      * comment may follow other markup: when the WordPress builder saves, `post_content` is the
      * rendered HTML, then `<!--more-->`, then the comment. Same pattern as YOOtheme's PostHelper.

@@ -1,13 +1,28 @@
 #!/usr/bin/env bash
-# Builds installable packages into dist/: popups-wordpress-<version>.zip and
-# popups-joomla-<version>.zip. Replaces the Starter Plugin's Taskfile (no go-task needed).
+# Builds installable packages into dist/: popups-wordpress-<version>.zip,
+# popups-joomla-<version>.zip and, with target "all", SHA256SUMS. Replaces the Starter Plugin's
+# Taskfile (no go-task needed).
+# Reproducible: dates and file times come from the last commit and entries are sorted, so the
+# same commit gives the same zip bytes.
 #
 # Usage: bin/build.sh [wordpress|joomla|all] [version]   (default: all, 0.0.0-dev)
 set -euo pipefail
+# zip stores local time: pin the zone so every machine writes the same bytes.
+export TZ=UTC
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 target="${1:-all}"
 version="${2:-0.0.0-dev}"
+# File times come from the last commit (SOURCE_DATE_EPOCH convention): the same commit gives the
+# same bytes, and each release gets new times, so PHP's opcache (which compares mtimes) never keeps
+# running the previous version after an update. A tree with uncommitted changes uses "now".
+if epoch="$(git -C "$root" log -1 --format=%ct 2>/dev/null)" && [[ -z "$(git -C "$root" status --porcelain 2>/dev/null)" ]]; then
+    :
+else
+    epoch="$(date -u +%s)"
+fi
+epoch="${SOURCE_DATE_EPOCH:-$epoch}"
+date="$(date -u -d "@$epoch" +%Y-%m-%d)"
 dist="$root/dist"
 
 if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
@@ -33,7 +48,7 @@ stage() {
             cp -R "$file" "$dir/"
             continue
         fi
-        sed -e "s/{{VERSION}}/$version/g" -e "s/{{DATE}}/$(date -u +%Y-%m-%d)/g" "$file" > "$dir/$(basename "$file")"
+        sed -e "s/{{VERSION}}/$version/g" -e "s/{{DATE}}/$date/g" "$file" > "$dir/$(basename "$file")"
     done
 
     # No runtime dependencies: this only writes vendor/autoload.php for the plugin's classes.
@@ -41,8 +56,11 @@ stage() {
         --optimize-autoloader --classmap-authoritative --no-interaction --quiet)
     rm "$dir/composer.json" "$dir/composer.lock"
 
-    (cd "$dist/$cms" && rm -f "$dist/popups-$cms-$version.zip" && zip -qr "$dist/popups-$cms-$version.zip" popups)
-    echo "build: $dist/popups-$cms-$version.zip"
+    local zip="$dist/popups-$cms-$version.zip"
+    rm -f "$zip"
+    find "$dir" -exec touch -h -d "@$epoch" {} +
+    (cd "$dist/$cms" && find popups -print | LC_ALL=C sort | zip -qX "$zip" -@)
+    echo "build: $zip"
 }
 
 case "$target" in
@@ -51,6 +69,8 @@ case "$target" in
     all)
         stage wordpress popups popups-wordpress
         stage joomla popups popups-joomla
+        (cd "$dist" && sha256sum popups-*-"$version".zip > SHA256SUMS)
+        echo "build: $dist/SHA256SUMS"
         ;;
     *)
         echo "build: unknown target '$target' (wordpress|joomla|all)" >&2

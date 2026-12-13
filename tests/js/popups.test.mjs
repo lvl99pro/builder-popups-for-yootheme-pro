@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { capped, effectiveFrequency, remember, scrollReached, storageAllowed } from '../../modules/popups/assets/popups.js';
+import { capped, copyLink, effectiveFrequency, remember, scrollReached, storageAllowed } from '../../modules/popups/assets/popups.js';
 
 const store = () => {
   const m = new Map();
@@ -296,4 +296,65 @@ test('sendAnalytics adds the A/B test name only when there is one', () => {
   const paq = [];
   sendAnalytics({ _paq: paq }, 'open', { key: 'popups-a', test: 'offer' });
   assert.deepEqual(paq[0], ['trackEvent', 'Popups: offer', 'open', 'popups-a']);
+});
+
+// "Copy link" on a customizer card: fake button / code / window, no DOM needed.
+const card = (link) => {
+  const code = { textContent: link };
+  const button = {
+    textContent: 'Copy link',
+    dataset: { popupsCopied: 'Copied' },
+    closest: (sel) => (sel === '.popups-preview__row' ? { querySelector: () => (link === null ? null : code) } : null),
+  };
+  return { button, code };
+};
+const win = (clipboard) => {
+  const timers = [];
+  const selected = [];
+  return {
+    navigator: { clipboard },
+    setTimeout: (fn) => timers.push(fn),
+    document: { createRange: () => ({ selectNodeContents: (node) => selected.push(node) }) },
+    getSelection: () => ({ removeAllRanges() {}, addRange() {} }),
+    timers,
+    selected,
+  };
+};
+
+test('copyLink: writes the card link to the clipboard and says so for a moment', async () => {
+  const written = [];
+  const { button } = card('#popups-we-are-hiring');
+  const w = win({ writeText: async (text) => written.push(text) });
+  assert.equal(await copyLink(button, w), true);
+  assert.deepEqual(written, ['#popups-we-are-hiring']);
+  assert.equal(button.textContent, 'Copied');
+  w.timers.forEach((fn) => fn());
+  assert.equal(button.textContent, 'Copy link');
+  // A second click keeps the original label to come back to.
+  await copyLink(button, w);
+  w.timers.forEach((fn) => fn());
+  assert.equal(button.textContent, 'Copy link');
+});
+
+test('copyLink: without the Clipboard API (http) the link is selected for Ctrl/Cmd+C', async () => {
+  const { button, code } = card('#popups-offer');
+  const w = win(undefined);
+  assert.equal(await copyLink(button, w), false);
+  assert.deepEqual(w.selected, [code]);
+  assert.equal(button.textContent, 'Copy link');
+});
+
+test('copyLink: a card without a link does nothing', async () => {
+  const { button } = card(null);
+  assert.equal(await copyLink(button, win({ writeText: async () => assert.fail('no write') })), false);
+});
+
+test('inSchedule: start and end dates, old configs pass', async () => {
+  const { inSchedule } = await import('../../modules/popups/assets/popups.js');
+  assert.equal(inSchedule({}, 5), true);
+  assert.equal(inSchedule({ start: 10 }, 5), false);
+  assert.equal(inSchedule({ start: 10 }, 10), true);
+  assert.equal(inSchedule({ end: 10 }, 9), true);
+  assert.equal(inSchedule({ end: 10 }, 10), false);
+  assert.equal(inSchedule({ start: 1, end: 10 }, 5), true);
 });

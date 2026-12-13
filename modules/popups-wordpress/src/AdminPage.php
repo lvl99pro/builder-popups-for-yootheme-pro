@@ -17,7 +17,10 @@ final class AdminPage
     private const ACTION = 'popups_open_site_page';
     private const INTRO = 'Add <strong>Popup</strong> elements to the private <em>Site-wide popups</em> page. Each popup '
         . 'appears on every page of the site unless its <strong>Rules</strong> tab limits it '
-        . '(URLs, devices, start and end dates). Other elements on that page are ignored.';
+        . '(pages, URLs, languages, visitors, dates and, in advanced targeting, content types, categories and tags, traffic sources and countries). Other elements on that page are ignored.';
+
+    private const WELCOME = 'Builder Popups is active. In the YOOtheme Pro builder, add a <strong>Popup</strong> element '
+        . '(group <strong>Yoolab</strong>) to any page, or set up popups for the whole site:';
 
     public function __construct(private readonly SitePage $page) {}
 
@@ -34,6 +37,39 @@ final class AdminPage
         if ($hook !== false) {
             add_action("load-{$hook}", [$this, 'handlePost']);
         }
+    }
+
+    /**
+     * "Site-wide popups" next to Deactivate in the plugin row.
+     *
+     * @param array<int|string, string> $links
+     * @return array<int|string, string>
+     */
+    public function actionLinks(array $links, string $file): array
+    {
+        if ($file !== plugin_basename(\dirname(__DIR__, 3) . '/popups.php') || !current_user_can('edit_theme_options')) {
+            return $links;
+        }
+
+        return [
+            'popups-site' => sprintf('<a href="%s">%s</a>', esc_url(admin_url('themes.php?page=' . self::SLUG)), esc_html(I18n::t('Site-wide popups'))),
+        ] + $links;
+    }
+
+    /** Once, after activation: where to start. */
+    public function activationNotice(): void
+    {
+        if (!get_option('popups_activation_notice') || !current_user_can('edit_theme_options')) {
+            return;
+        }
+
+        delete_option('popups_activation_notice');
+
+        echo '<div class="notice notice-success is-dismissible"><p>'
+            // Trusted markup from the plugin's own translation files (strong only).
+            . wp_kses(I18n::t(self::WELCOME), ['strong' => []])
+            . sprintf(' <a href="%s">%s</a>', esc_url(admin_url('themes.php?page=' . self::SLUG)), esc_html(I18n::t('Site-wide popups')))
+            . '</p></div>';
     }
 
     public function handlePost(): void

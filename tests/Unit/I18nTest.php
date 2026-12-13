@@ -37,7 +37,7 @@ function popupsCallArguments(string $rest): string
 /**
  * Every English string the plugin shows: the element's labels, descriptions, option texts and
  * tab titles (read from the source, so the Joomla-only fields count too), the literals passed to
- * I18n::t(), and the admin pages' intro constants.
+ * I18n::t(), the pick list field's this.$t() literals, and the admin pages' intro constants.
  *
  * @return list<string>
  */
@@ -79,9 +79,14 @@ function popupsSourceStrings(): array
         }
     }
 
+    // The live pick list field (assets/picker.js): its this.$t('…') literals.
+    preg_match_all('/\$t\(\x27([^\x27]*)\x27\)/', (string) file_get_contents("{$root}/popups/assets/picker.js"), $m);
+    $strings = [...$strings, ...$m[1]];
+
     foreach ([Popups\WordPress\AdminPage::class, Popups\Joomla\AdminPage::class] as $class) {
         $strings[] = (string) (new ReflectionClassConstant($class, 'INTRO'))->getValue();
     }
+    $strings[] = (string) (new ReflectionClassConstant(Popups\WordPress\AdminPage::class, 'WELCOME'))->getValue();
 
     // Shared with YOOtheme's own files, which already translate them.
     $yootheme = ['Popup', 'Width', 'Default', 'Roles', 'Content', 'Settings', 'Advanced'];

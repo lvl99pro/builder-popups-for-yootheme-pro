@@ -11,7 +11,12 @@
 use Popups\I18n;
 use Popups\Json;
 use Popups\PopupSettings;
+use Popups\Page;
+use Popups\SiteContent;
 use Popups\SiteTimezone;
+use Popups\SiteWideNotice;
+use Popups\UrlRules;
+use Popups\Visitor;
 
 use function YOOtheme\app;
 
@@ -20,7 +25,8 @@ $content = $builder->render($children);
 $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
 $isCustomizer = (bool) app(YOOtheme\Config::class)->get('app.isCustomizer');
-$classes = ['popups-dialog', "popups-dialog--{$settings->layout}"];
+// uk-background-default: the theme's own background, so dark styles keep their text readable.
+$classes = ['popups-dialog', "popups-dialog--{$settings->layout}", 'uk-background-default'];
 
 if ($settings->layout === 'modal') {
     $classes[] = "popups-dialog--{$settings->width}";
@@ -68,13 +74,60 @@ $meta = '<div class="uk-flex uk-flex-between uk-flex-middle uk-margin-small-bott
     // The runtime warns on a card whose link another card on the page already uses (two popups
     // with the same name and no key would share one link and one frequency counter); the
     // customizer renders elements one by one, so only the browser sees them all.
-    . '<div class="uk-text-meta uk-margin-small-bottom">' . $escape(I18n::t('Link to open it:')) . ' '
+    // "Copy link": handled by popups.js (copyLink) in the customizer frame only.
+    . '<div class="uk-text-meta uk-margin-small-bottom popups-preview__row">' . $escape(I18n::t('Link to open it:')) . ' '
     . sprintf(
         '<code class="popups-preview__link" data-popups-duplicate="%s" style="user-select: all; text-transform: none; letter-spacing: normal">#%s</code>',
         $escape(I18n::t('Another popup on this page has the same link. Give this one a different name or popup key.')),
         $escape($settings->key),
     )
+    . sprintf(
+        ' <button type="button" class="uk-button uk-button-link uk-margin-small-left" data-popups-copy data-popups-copied="%s">%s</button>',
+        $escape(I18n::t('Copied')),
+        $escape(I18n::t('Copy link')),
+    )
     . '</div>';
+
+// Start/End dates are stored as timestamps and read in the site's time zone: show which one.
+if ($settings->start !== null || $settings->end !== null) {
+    $timezone = SiteTimezone::get();
+    $date = static fn(int $time): string => (new \DateTimeImmutable('@' . $time))->setTimezone($timezone)->format('Y-m-d H:i');
+    // A site set to a UTC offset instead of a city has a zone named "+02:00": say "UTC+02:00".
+    $replace = ['%timezone%' => preg_replace('/^[+-]/', 'UTC$0', $timezone->getName())];
+    if ($settings->start !== null && $settings->end !== null) {
+        $schedule = I18n::t('Schedule: from %start% until %end% (%timezone%)', $replace + ['%start%' => $date($settings->start), '%end%' => $date($settings->end)]);
+    } elseif ($settings->start !== null) {
+        $schedule = I18n::t('Schedule: from %start% (%timezone%)', $replace + ['%start%' => $date($settings->start)]);
+    } else {
+        $schedule = I18n::t('Schedule: until %end% (%timezone%)', $replace + ['%end%' => $date((int) $settings->end)]);
+    }
+    $meta .= '<div class="uk-text-meta uk-margin-small-bottom popups-preview__schedule">' . $escape($schedule) . '</div>';
+}
+
+// Site-wide popups are not rendered in the customizer, so only the server can tell that some of
+// them may open first on this page (one modal at a time).
+$config = $settings->toConfig();
+if ($config['modal'] && $config['trigger'] !== 'click' && empty($props['popups_nested'])) {
+    try {
+        $competing = SiteWideNotice::competing(
+            app(SiteContent::class)->forPreview(),
+            UrlRules::pathFromRequestUri((string) ($_SERVER['REQUEST_URI'] ?? '/')),
+            time(),
+            Visitor::menuItem(),
+            Page::current(),
+            SiteTimezone::get(),
+        );
+    } catch (\Throwable) {
+        $competing = 0; // no adapter (tests) or unreadable layout: say nothing
+    }
+
+    if ($competing > 0) {
+        $note = $competing === 1
+            ? I18n::t('1 site-wide popup can also open by itself on this page. Only one popup shows at a time: while it is open, this one waits its turn.')
+            : I18n::t('%count% site-wide popups can also open by themselves on this page. Only one popup shows at a time: while one is open, this one waits its turn.', ['%count%' => $competing]);
+        $meta .= '<div class="uk-alert uk-alert-primary popups-preview__site-wide">' . $escape($note) . '</div>';
+    }
+}
 
 if (!empty($props['popups_nested'])) {
     $meta .= '<div class="uk-alert uk-alert-warning">' . $escape(I18n::t('A popup inside another popup is not shown on the site. Move it out of this popup.')) . '</div>';
