@@ -3,7 +3,7 @@
 Popups whose content is a **YOOtheme Pro builder layout**, shown in a native `<dialog>` with
 triggers, frequency caps and accessible defaults. Open source (MIT).
 
-- **Status:** 0.4.1 ([changelog](CHANGELOG.md)). WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0, PHP 8.1+.
+- **Status:** 0.4.1 ([changelog](CHANGELOG.md)). WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0, PHP 8.3+.
 - **Licence:** MIT (GPL-compatible, so it can be combined with WordPress and Joomla). YOOtheme Pro is not included; see `NOTICE`.
 - **Feasibility spike:** [`spike/README.md`](spike/README.md)
 
@@ -76,7 +76,7 @@ spike/                       throwaway spike, kept for reference (not packaged)
 
 ## Develop
 
-Requires PHP ≥ 8.1, Composer and Node ≥ 22.
+Requires PHP ≥ 8.3, Composer and Node ≥ 22.
 
 ```bash
 composer install

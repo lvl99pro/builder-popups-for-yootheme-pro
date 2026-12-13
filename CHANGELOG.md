@@ -92,6 +92,7 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ### Changed
 
+- **Requires PHP 8.3 or newer** (was 8.1). PHP 8.1 is out of support and 8.2 ends on 2026-12-31. WordPress refuses to activate the plugin on older PHP (`Requires PHP`); on Joomla the installer now refuses to install or update it there.
 - **"Trigger" is now "Opens"**, and the first choice is **"When someone clicks a link or
   button"**: a popup that never opens by itself (any link to its key opens it). The other choices
   read "By itself: after a delay", "By itself: when the visitor is about to leave", and so on.

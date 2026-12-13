@@ -93,7 +93,10 @@ namespace Joomla\CMS\Document {
 }
 
 namespace Joomla\CMS\Application {
-    interface CMSApplicationInterface {}
+    interface CMSApplicationInterface
+    {
+        public function enqueueMessage(string $msg, string $type = 'message'): void;
+    }
 
     abstract class CMSApplication implements CMSApplicationInterface
     {
