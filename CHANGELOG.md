@@ -42,6 +42,10 @@ All notable changes to this project are documented here. Versions follow [Semant
   button"**: a popup that never opens by itself (any link to its key opens it). The other choices
   read "By itself: after a delay", "By itself: when the visitor is about to leave", and so on.
   Saved popups keep their trigger.
+- **Rules tab:** a sentence on top says how rules combine (every rule you set must allow the
+  popup; one match inside a rule is enough; "Hide" wins). Content types, categories and tags,
+  traffic sources and countries moved behind **"Show advanced targeting"**; a rule that holds
+  something stays visible with the box unticked, so no filter in use is ever out of sight.
 - **"Popup name" replaces "Accessible name"** and is the builder's own element name, so the
   builder tree shows "Newsletter offer" instead of "Popup". It is still what screen readers
   announce and what the popup's link is made from. A name typed in an older version keeps

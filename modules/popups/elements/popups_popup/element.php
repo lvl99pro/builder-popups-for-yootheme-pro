@@ -34,6 +34,11 @@ $pick = static fn(string $list): array => [
     'source' => $list,
     'default' => [],
 ];
+// Advanced targeting (0.5): hidden behind a checkbox, but a rule that holds something always stays
+// visible, so a filter in use is never out of sight.
+$advanced = static fn(string $field, bool $list = false): array => [
+    'show' => $list ? "advanced_targeting || ({$field} && {$field}.length)" : "advanced_targeting || {$field}",
+];
 $typed = static fn(string $field): array => [
     'description' => 'Typed in an older version, still applied together with the list above. Clear it to use only the list.',
     // YOOtheme's `show` expressions see the props by name: an empty value hides the field.
@@ -253,6 +258,17 @@ return [
             'description' => 'On phones, a popup that opens by itself shows as a bar at the bottom instead of covering the page. Google may rank pages lower when a popup covers the content right after the visitor arrives. Opened by a click or a link, the popup keeps its layout.',
             'enable' => "layout == 'modal' || layout == 'fullscreen'",
         ],
+        'rules_help' => [
+            'type' => 'popups-help',
+            'description' => $isJoomla
+                ? 'The popup shows only where every rule you set allows it. Inside one rule, one match is enough, and "Hide" always wins over "Show".'
+                : 'The popup shows only where every rule you set allows it. Inside one rule, one match is enough, and "Hide" always wins over "Show". Exception: for "Show on pages" and "Show on URLs", either one is enough.',
+        ],
+        'advanced_targeting' => [
+            'type' => 'checkbox',
+            'text' => 'Show advanced targeting',
+            'description' => 'Content types, categories and tags, traffic sources and countries. A rule that is set always stays visible.',
+        ],
         ...(!$isJoomla ? [
             'pages_show' => [
                 'label' => 'Show on pages',
@@ -312,26 +328,26 @@ return [
                 'description' => 'Optional. Wins over "Show on menu items".',
             ] + $menuItems,
         ] : []),
-        'types_show_list' => [
+        'types_show_list' => $advanced('types_show_list', true) + [
             'label' => 'Show on content types',
             'description' => $isJoomla
                 ? 'Optional. Articles, category pages, featured articles or the pages of another component.'
                 : 'Optional. On the single pages of these content types.',
         ] + $pick('types'),
         'types_show' => ['label' => 'Show on content types (typed)'] + $typed('types_show'),
-        'types_hide_list' => [
+        'types_hide_list' => $advanced('types_hide_list', true) + [
             'label' => 'Hide on content types',
             'description' => 'Optional. Wins over "Show on content types".',
         ] + $pick('types'),
         'types_hide' => ['label' => 'Hide on content types (typed)'] + $typed('types_hide'),
-        'terms_show_list' => [
+        'terms_show_list' => $advanced('terms_show_list', true) + [
             'label' => 'Show for categories and tags',
             'description' => $isJoomla
                 ? 'Optional. Articles in these categories or with these tags, and the category pages themselves.'
                 : 'Optional. Posts in these categories or with these tags (any taxonomy), and their archive pages.',
         ] + $pick('terms'),
         'terms_show' => ['label' => 'Show for categories and tags (typed)'] + $typed('terms_show'),
-        'terms_hide_list' => [
+        'terms_hide_list' => $advanced('terms_hide_list', true) + [
             'label' => 'Hide for categories and tags',
             'description' => 'Optional. Wins over "Show for categories and tags".',
         ] + $pick('terms'),
@@ -343,13 +359,13 @@ return [
                 : 'Optional. Show only in these languages (Polylang, WPML or the site language).',
         ] + $pick('languages'),
         'languages' => ['label' => 'Languages (typed)'] + $typed('languages'),
-        'sources_show' => [
+        'sources_show' => $advanced('sources_show') + [
             'label' => 'Show for traffic sources',
             'type' => 'textarea',
             'attrs' => ['rows' => 3, 'placeholder' => "utm_source=newsletter\nutm_campaign=black-friday*\nreferrer=google.com"],
             'description' => 'Optional. One rule per line: a campaign parameter (<code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>gclid</code>…) or <code>referrer</code> (the site the visitor came from, subdomains included), <code>=</code>, a value; <code>*</code> matches anything. Remembered while the visitor browses the site. Decided in the browser: safe with page caches.',
         ],
-        'sources_hide' => [
+        'sources_hide' => $advanced('sources_hide') + [
             'label' => 'Hide for traffic sources',
             'type' => 'textarea',
             'attrs' => ['rows' => 2, 'placeholder' => 'utm_medium=cpc'],
@@ -378,12 +394,12 @@ return [
                 : 'Roles (typed)',
             'enable' => "audience == 'members'",
         ] + $typed('roles'),
-        'countries_show' => [
+        'countries_show' => $advanced('countries_show') + [
             'label' => 'Show in countries',
             'attrs' => ['placeholder' => 'BR, PT'],
             'description' => 'Optional. Two-letter country codes. Needs the visitor\'s country: Cloudflare (<code>/cdn-cgi/trace</code>) or a <code>&lt;meta name="popups-country"&gt;</code> added by an edge worker. When the country is unknown, the popup does not open.',
         ],
-        'countries_hide' => [
+        'countries_hide' => $advanced('countries_hide') + [
             'label' => 'Hide in countries',
             'attrs' => ['placeholder' => 'US'],
             'description' => 'Optional. Wins over "Show in countries". Ignored when the country is unknown.',
@@ -450,7 +466,7 @@ return [
                 ],
                 [
                     'title' => 'Rules',
-                    'fields' => [...($isJoomla ? ['menu_show', 'menu_hide'] : ['pages_show', 'pages_hide']), 'show_on', 'hide_on', 'types_show_list', 'types_show', 'types_hide_list', 'types_hide', 'terms_show_list', 'terms_show', 'terms_hide_list', 'terms_hide', 'languages_list', 'languages', 'sources_show', 'sources_hide', 'audience', 'roles_list', 'roles', 'countries_show', 'countries_hide', 'start', 'end'],
+                    'fields' => ['rules_help', ...($isJoomla ? ['menu_show', 'menu_hide'] : ['pages_show', 'pages_hide']), 'show_on', 'hide_on', 'languages_list', 'languages', 'audience', 'roles_list', 'roles', 'start', 'end', 'advanced_targeting', 'types_show_list', 'types_show', 'types_hide_list', 'types_hide', 'terms_show_list', 'terms_show', 'terms_hide_list', 'terms_hide', 'sources_show', 'sources_hide', 'countries_show', 'countries_hide'],
                 ],
                 [
                     'title' => 'Advanced',

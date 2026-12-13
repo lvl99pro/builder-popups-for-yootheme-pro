@@ -146,5 +146,9 @@
     "Typed in an older version and still used instead of the popup name. Clear it to use the popup name.": "Digitado em uma versão anterior e ainda usado no lugar do nome do pop-up. Apague para usar o nome do pop-up.",
     "Optional. Names the popup for links and for its frequency counters; empty uses the popup's name. The popup's card in the preview shows the resulting link with a \"Copy link\" button. Any link to <code>#key</code> opens the popup: a button, an image or a menu item; <code>/page#key</code> opens it on that page. Change it to show the popup again to visitors who already saw it.": "Opcional. Dá nome ao pop-up para links e para os contadores de frequência; vazio usa o nome do pop-up. O card do pop-up na prévia mostra o link resultante com um botão \"Copiar link\". Qualquer link para <code>#chave</code> abre o pop-up: um botão, uma imagem ou um item de menu; <code>/pagina#chave</code> o abre nessa página. Altere-a para mostrar o pop-up de novo a quem já o viu.",
     "Copy link": "Copiar link",
-    "Copied": "Copiado"
+    "Copied": "Copiado",
+    "Show advanced targeting": "Mostrar segmentação avançada",
+    "Content types, categories and tags, traffic sources and countries. A rule that is set always stays visible.": "Tipos de conteúdo, categorias e tags, origens de tráfego e países. Uma regra preenchida continua sempre visível.",
+    "The popup shows only where every rule you set allows it. Inside one rule, one match is enough, and \"Hide\" always wins over \"Show\".": "O pop-up aparece só onde todas as regras preenchidas permitem. Dentro de uma regra, basta um item bater, e \"Ocultar\" sempre vence \"Mostrar\".",
+    "The popup shows only where every rule you set allows it. Inside one rule, one match is enough, and \"Hide\" always wins over \"Show\". Exception: for \"Show on pages\" and \"Show on URLs\", either one is enough.": "O pop-up aparece só onde todas as regras preenchidas permitem. Dentro de uma regra, basta um item bater, e \"Ocultar\" sempre vence \"Mostrar\". Exceção: em \"Mostrar nas páginas\" e \"Mostrar nas URLs\", basta uma das duas."
 }

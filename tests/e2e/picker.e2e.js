@@ -296,5 +296,36 @@ async (page) => {
     results.push({ name: 'card: "Copy link"', pass: false, skip: true, detail: pageId === null ? 'Joomla: no fixture page with a popup in this suite' : 'no popup card in the fixture page preview' });
   }
 
+  // The Popup element's panel, opened through the builder tree (WordPress fixture page "Popups e2e
+  // Delay": trigger "delay", no advanced rules). Read-only except the advanced targeting checkbox,
+  // which is never saved.
+  if (pageId !== null) {
+    const shown = async (text) => page.locator('h3:visible', { hasText: new RegExp(`^${text}$`, 'i') }).count();
+    try {
+      await page.getByRole('link', { name: 'Pages' }).first().click();
+      await page.getByRole('link', { name: 'Popups e2e Delay', exact: true }).click();
+      const edit = page.locator("xpath=//div[normalize-space(text())='Popup']/ancestor::*[.//a[@aria-label='Edit']][1]//a[@aria-label='Edit']").first();
+      await edit.waitFor({ state: 'attached', timeout: 20000 });
+      await edit.click({ force: true });
+      await page.locator('h3:visible', { hasText: /^Popup name$/i }).first().waitFor({ timeout: 10000 }).catch(() => {});
+      check('panel: Content asks for the "Popup name"', (await shown('Popup name')) === 1);
+      await page.getByRole('link', { name: 'Settings', exact: true }).click();
+      await page.waitForTimeout(500);
+      check('panel: the trigger reads "Opens"', (await shown('Opens')) === 1);
+      check('panel: only the chosen trigger\'s fields show (delay yes, selector no)', (await shown('Delay \\(seconds\\)')) === 1 && (await shown('Selector')) === 0);
+      check('panel: Devices sit next to the trigger in Settings', (await shown('Devices')) === 1);
+      await page.getByRole('link', { name: 'Rules', exact: true }).click();
+      await page.waitForTimeout(500);
+      const before = await shown('Show for traffic sources');
+      await page.getByText('Show advanced targeting').click();
+      await page.waitForTimeout(500);
+      check('panel: empty advanced rules hide until "Show advanced targeting"', before === 0 && (await shown('Show for traffic sources')) === 1, `before ${before}`);
+    } catch (error) {
+      check('panel: opened through the builder tree', false, error.message.split('\n')[0]);
+    }
+  } else {
+    results.push({ name: 'panel: Popup element settings through the builder tree', pass: false, skip: true, detail: 'Joomla: no fixture page with a popup in this suite' });
+  }
+
   return results;
 }

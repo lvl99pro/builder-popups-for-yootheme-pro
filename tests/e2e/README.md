@@ -69,11 +69,15 @@ WordPress it needs the fixture page "Popups e2e Delay". On Joomla pass the custo
 the template style id, e.g. `POPUPS_E2E_BASE=http://localhost:8090 POPUPS_E2E_URLS=<any {} file>
 POPUPS_E2E_CUSTOMIZER='/administrator/index.php?option=com_ajax&templateStyle=9&p=customizer&format=html'`.
 A fresh browser gets Joomla's welcome Guided Tour, which sends the next admin page back to the
-dashboard once; the suite retries. Not covered: clicking through the builder tree to the Rules tab
-(checked by hand, 2026-12-12).
+dashboard once; the suite retries. The builder tree is clicked through on WordPress only (see
+below); on Joomla the panel is not covered by this suite.
 
-Results on the Horizon demo stacks (YOOtheme Pro 5.0.58), 2026-12-12: WordPress 42/42, Joomla 36/36
-(with the `popups-help` field type check). "Copy link" on a preview card is checked on WordPress
+On WordPress the suite also opens the Popup element through the builder tree (fixture page
+"Popups e2e Delay") and checks its panel: "Popup name", "Opens" with only the delay field, Devices
+in Settings, and empty advanced rules hidden until "Show advanced targeting" (ticked, never saved).
+
+Results on the Horizon demo stacks (YOOtheme Pro 5.0.58), 2026-12-12: WordPress 47/47, Joomla 36/36
+with 2 skipped (no fixture page in this suite: "Copy link" and the builder panel). "Copy link" on a preview card is checked on WordPress
 (customizer opened on the fixture page "Popups e2e Delay", clipboard read back); on Joomla this
 suite has no fixture page, so it prints `SKIP` and does not count it. `run.sh` shows a result with
 `skip: true` as SKIP and leaves it out of the total. The Settings tab ("Opens", help per choice, hidden
