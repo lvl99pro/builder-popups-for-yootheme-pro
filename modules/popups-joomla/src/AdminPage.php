@@ -24,7 +24,7 @@ final class AdminPage
     public const URL = 'index.php?option=com_ajax&group=system&plugin=popups&format=html';
     private const INTRO = 'Add <strong>Popup</strong> elements to the unpublished <em>Site-wide popups</em> article. Each popup '
         . 'appears on every page of the site unless its <strong>Rules</strong> tab limits it '
-        . '(URLs, devices, start and end dates). Other elements in that article are ignored.';
+        . '(menu items, URLs, languages, visitors, dates and, in advanced targeting, content types, categories and tags, traffic sources and countries). Other elements in that article are ignored.';
 
     public function __construct(private readonly SiteArticle $article) {}
 

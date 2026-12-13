@@ -22,7 +22,12 @@ return [
 
     'actions' => [
         'admin_menu' => [AdminPage::class => '@register'],
+        'admin_notices' => [AdminPage::class => '@activationNotice'],
         'wp_footer' => [RenderSitePopups::class => [['@handle', 5]]],
+    ],
+
+    'filters' => [
+        'plugin_action_links' => [AdminPage::class => [['@actionLinks', 10, 2]]],
     ],
 
     'services' => [

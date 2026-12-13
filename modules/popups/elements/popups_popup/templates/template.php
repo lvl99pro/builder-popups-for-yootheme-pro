@@ -87,6 +87,22 @@ $meta = '<div class="uk-flex uk-flex-between uk-flex-middle uk-margin-small-bott
     )
     . '</div>';
 
+// Start/End dates are stored as timestamps and read in the site's time zone: show which one.
+if ($settings->start !== null || $settings->end !== null) {
+    $timezone = SiteTimezone::get();
+    $date = static fn(int $time): string => (new \DateTimeImmutable('@' . $time))->setTimezone($timezone)->format('Y-m-d H:i');
+    // A site set to a UTC offset instead of a city has a zone named "+02:00": say "UTC+02:00".
+    $replace = ['%timezone%' => preg_replace('/^[+-]/', 'UTC$0', $timezone->getName())];
+    if ($settings->start !== null && $settings->end !== null) {
+        $schedule = I18n::t('Schedule: from %start% until %end% (%timezone%)', $replace + ['%start%' => $date($settings->start), '%end%' => $date($settings->end)]);
+    } elseif ($settings->start !== null) {
+        $schedule = I18n::t('Schedule: from %start% (%timezone%)', $replace + ['%start%' => $date($settings->start)]);
+    } else {
+        $schedule = I18n::t('Schedule: until %end% (%timezone%)', $replace + ['%end%' => $date((int) $settings->end)]);
+    }
+    $meta .= '<div class="uk-text-meta uk-margin-small-bottom popups-preview__schedule">' . $escape($schedule) . '</div>';
+}
+
 // Site-wide popups are not rendered in the customizer, so only the server can tell that some of
 // them may open first on this page (one modal at a time).
 $config = $settings->toConfig();

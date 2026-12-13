@@ -16,6 +16,7 @@ $popupsUninstallSite = static function (): void {
     }
 
     delete_option('popups_site_page');
+    delete_option('popups_activation_notice');
 };
 
 if (is_multisite()) {

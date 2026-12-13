@@ -28,6 +28,12 @@ All notable changes to this project are documented here. Versions follow [Semant
   itself as a modal says how many site-wide popups can also open by themselves on that page
   ("1 site-wide popup can also open by itself on this page… this one waits its turn"). Worked out
   on the server from the site-wide popups' own rules, as a visitor who is not logged in.
+- **Start/End dates show their time zone:** the popup's card in the customizer preview shows the
+  schedule in the site's time zone ("Schedule: from 2026-12-01 09:00 until … (Europe/Berlin)"),
+  and the date fields say which time zone they use.
+- **WordPress: a start after activation:** a one-time notice says where to add a popup (or that
+  YOOtheme Pro must be the active theme), and the plugin row links to "Site-wide popups" and to
+  the plugin's site.
 - **Telling items apart:** every result and pick shows its id in faded text before the name
   (`#42 About`), and nested pages, categories, tags and Joomla user groups show their path
   (`Company › About`), so two pages with the same title are no longer indistinguishable.
@@ -59,6 +65,9 @@ All notable changes to this project are documented here. Versions follow [Semant
   text (the exit-intent explanation no longer shows for every trigger). **Devices** moved from
   Rules to Settings, next to "Opens", and says that a click opens the popup on any device;
   Devices and Frequency are hidden for click-only popups, where they never applied.
+- **"Once every N days" is now "Don't show again for N days"**, which says what it does.
+- **The Site-wide popups admin page lists every kind of rule**, not only URLs and dates (devices
+  moved to the Settings tab in this release).
 - **Joomla: "Show/Hide on menu items" are pick lists too:** searchable, grouped by menu, each item
   with its parents' path and id; no more Ctrl/Cmd-click in a long list. Saved choices keep
   working (same values).

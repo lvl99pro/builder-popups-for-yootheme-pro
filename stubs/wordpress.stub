@@ -84,6 +84,9 @@ function is_feed(): bool {}
 function get_queried_object_id(): int {}
 function get_permalink(int|WP_Post $post = 0): string|false {}
 function admin_url(string $path = ''): string {}
+function plugin_basename(string $file): string {}
+/** @param list<string>|null $protocols */
+function esc_url(string $url, ?array $protocols = null, string $context = 'display'): string {}
 /** @param callable $callback */
 function add_theme_page(string $page_title, string $menu_title, string $capability, string $menu_slug, $callback = ''): string|false {}
 /** @param callable $callback */

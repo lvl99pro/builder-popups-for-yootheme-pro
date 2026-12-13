@@ -220,7 +220,7 @@ return [
             'options' => [
                 'Every page view' => 'always',
                 'Once per session' => 'session',
-                'Once every N days' => 'days',
+                'Don\'t show again for N days' => 'days',
             ],
             'description' => 'Without consent for functional storage, "N days" falls back to once per session. A button with <code>data-popups-convert</code> inside the popup stops it for good.',
             'show' => "trigger != 'click'",
@@ -301,12 +301,12 @@ return [
         'start' => [
             'label' => 'Start date',
             'type' => 'datetime',
-            'description' => 'Optional. The popup opens only from this date on.',
+            'description' => 'Optional. The popup opens only from this date on. In the site\'s time zone, shown on the popup\'s card in the preview.',
         ],
         'end' => [
             'label' => 'End date',
             'type' => 'datetime',
-            'description' => 'Optional. The popup stops opening after this date.',
+            'description' => 'Optional. The popup stops opening after this date. In the site\'s time zone.',
         ],
         ...($isJoomla ? [
             'menu_show' => [

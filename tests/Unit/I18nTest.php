@@ -86,6 +86,7 @@ function popupsSourceStrings(): array
     foreach ([Popups\WordPress\AdminPage::class, Popups\Joomla\AdminPage::class] as $class) {
         $strings[] = (string) (new ReflectionClassConstant($class, 'INTRO'))->getValue();
     }
+    $strings[] = (string) (new ReflectionClassConstant(Popups\WordPress\AdminPage::class, 'WELCOME'))->getValue();
 
     // Shared with YOOtheme's own files, which already translate them.
     $yootheme = ['Popup', 'Width', 'Default', 'Roles', 'Content', 'Settings', 'Advanced'];
