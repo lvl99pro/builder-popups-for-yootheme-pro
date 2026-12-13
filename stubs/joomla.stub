@@ -68,6 +68,11 @@ namespace Joomla\CMS\User {
         public function getAuthorisedGroups(): array {}
         public function authorise(string $action, ?string $asset = null): bool {}
     }
+
+    interface UserFactoryInterface
+    {
+        public function loadUserById(int $id): User;
+    }
 }
 
 namespace Joomla\CMS\Menu {

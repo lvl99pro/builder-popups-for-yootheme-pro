@@ -4,6 +4,31 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## [Unreleased]
 
+### Security
+
+- **Joomla: the Site-wide popups article is found by the id the plugin saved, not by its alias
+  alone.** An alias is unique only per category, so a user allowed to write articles (Joomla's
+  Author group) could create one with the alias `popups-site-wide` on a site that had none yet
+  and get popups shown on every page without review. The plugin now saves the article's id in
+  its own params when it creates it; an article from an older version is adopted once, only when
+  its author may edit templates. Uninstall trashes only that article, and creating it also needs
+  the create right on articles.
+
+### Fixed
+
+- **URL rules match pasted URLs with accented characters** (`/caf%C3%A9/` as copied from the
+  browser); before, "Show/Hide on URLs" never matched those pages.
+- **WordPress: the posts page ("Blog") works in "Show/Hide on pages".** It is not a single view,
+  so the page was never recognised.
+- **A link or button inside an open popup that opens another popup swaps them at once**; it
+  waited until the first popup was closed, so it looked broken.
+- **The close button stays visible while a long popup scrolls** (it scrolled away; on a phone,
+  with no Escape key, the visitor could be stuck).
+- **Bars and slide-ins no longer cover UIkit's offcanvas menu or modals** (z-index 990: above
+  sticky headers, below the menu).
+- **Dark styles: the popup takes the theme's background** (`uk-background-default`) instead of a
+  fixed white, so light text stays readable.
+
 ### Added
 
 - **Pick lists instead of typing:** "Show/Hide on content types", "Show/Hide for categories and

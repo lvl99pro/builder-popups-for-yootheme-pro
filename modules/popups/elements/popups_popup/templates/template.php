@@ -25,7 +25,8 @@ $content = $builder->render($children);
 $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
 $isCustomizer = (bool) app(YOOtheme\Config::class)->get('app.isCustomizer');
-$classes = ['popups-dialog', "popups-dialog--{$settings->layout}"];
+// uk-background-default: the theme's own background, so dark styles keep their text readable.
+$classes = ['popups-dialog', "popups-dialog--{$settings->layout}", 'uk-background-default'];
 
 if ($settings->layout === 'modal') {
     $classes[] = "popups-dialog--{$settings->width}";

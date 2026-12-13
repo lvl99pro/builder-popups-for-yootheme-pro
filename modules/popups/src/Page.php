@@ -74,6 +74,11 @@ final class Page
                     $terms = [...$terms, $term->slug, "{$term->taxonomy}:{$term->slug}"];
                 }
             }
+        } elseif ($object instanceof \WP_Post) {
+            // The posts page ("Blog", `page_for_posts`) is a page but not a singular view: it can
+            // be picked in "Show/Hide on pages", so it needs its id; its type and terms would
+            // describe the page, not the list of posts, so they stay empty.
+            $id = $object->ID;
         } elseif ($object instanceof \WP_Term) {
             $terms = [$object->slug, "{$object->taxonomy}:{$object->slug}"];
         }

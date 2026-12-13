@@ -90,7 +90,9 @@ final class UrlRules
                 $line = (string) (parse_url($line, PHP_URL_PATH) ?? '/');
             }
 
-            $patterns[] = self::normalise($line);
+            // The request path is percent-decoded (pathFromRequestUri); a URL copied from the
+            // browser keeps `/caf%C3%A9/`: decode it too, or the two never match.
+            $patterns[] = self::normalise(rawurldecode($line));
         }
 
         return $patterns;

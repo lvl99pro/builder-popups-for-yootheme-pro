@@ -1,13 +1,19 @@
 /* Builder Popups — dialog layout. Colours and spacing follow UIkit's defaults; themes can
    override them through the classes below. */
 
+/* Background: the dialog carries UIkit's `uk-background-default`, so it follows the active style
+   (dark styles, Dark Mode's second style). White only as a zero-specificity fallback. */
+:where(.popups-dialog) { background-color: #fff; }
+
+/* z-index of the non-modal layouts (bars, slide-ins, safe mode): 990, above sticky headers (980)
+   and below UIkit's offcanvas menu (1000) and modals, which must stay usable over a bar. */
+
 .popups-dialog {
   box-sizing: border-box;
   max-width: calc(100% - 30px);
   max-height: calc(100% - 30px);
   padding: 0;
   border: 0;
-  background: #fff;
   color: inherit;
   box-shadow: 0 14px 25px rgba(0, 0, 0, 0.16);
   overflow: auto;
@@ -28,7 +34,7 @@
   width: 100%;
   max-width: 100%;
   margin: 0;
-  z-index: 1010;
+  z-index: 990;
 }
 
 .popups-dialog--bar-top { inset: 0 0 auto 0; }
@@ -43,7 +49,7 @@
   max-width: 100%;
   max-height: 35vh;
   margin: 0;
-  z-index: 1010;
+  z-index: 990;
   box-shadow: 0 -5px 15px rgba(0, 0, 0, 0.12);
 }
 
@@ -71,7 +77,7 @@
   width: 360px;
   max-width: calc(100% - 40px);
   margin: 0;
-  z-index: 1010;
+  z-index: 990;
 }
 
 .popups-dialog--slide-in-left { inset: auto auto 20px 20px; }
@@ -92,10 +98,15 @@
   .popups-dialog__body { padding: 30px 20px; }
 }
 
+/* Sticky, not absolute: the dialog itself scrolls, and an absolute button would scroll away
+   with long content (on a phone, with no Escape key, the visitor could not close it). Floated so
+   it takes no line of its own; it sits in the body's right padding. */
 .popups-dialog__close {
-  position: absolute;
+  position: sticky;
   top: 10px;
-  right: 10px;
+  z-index: 1;
+  float: right;
+  margin: 10px 10px 0 0;
   padding: 5px;
 }
 

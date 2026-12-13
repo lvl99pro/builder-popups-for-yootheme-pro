@@ -201,7 +201,29 @@ foreach ($scenarios as $slug => $elements) {
     $urls[$slug] = "/index.php/component/content/article/{$alias}?catid=2";
 }
 
-$upsert('popups-site-wide', 'Site-wide popups', $siteWide, 0);
+// The plugin finds its article by the id saved in its params (`site_article`), not by alias:
+// write into that article (its id survives, like the backup taken around the run expects); with
+// none, create one owned by a Super User and save its id. `cleanup` deletes it.
+$pluginWhere = "type = 'plugin' AND folder = 'system' AND element = 'popups'";
+$params = json_decode((string) ($db->query("SELECT params FROM {$p}extensions WHERE {$pluginWhere}")->fetch_row()[0] ?? ''), true);
+$params = is_array($params) ? $params : [];
+$siteId = (int) ($params['site_article'] ?? 0);
+if ($siteId > 0 && $mode === 'cleanup') {
+    $db->query("DELETE FROM {$p}content WHERE id = {$siteId}");
+} elseif ($siteId > 0 && $db->query("SELECT 1 FROM {$p}content WHERE id = {$siteId}")->num_rows === 1) {
+    $update = $db->prepare("UPDATE {$p}content SET `fulltext` = ?, state = 0 WHERE id = ?");
+    $update->bind_param('si', $siteWide, $siteId);
+    $update->execute();
+} elseif ($mode !== 'cleanup') {
+    $siteId = $upsert('popups-site-wide', 'Site-wide popups', $siteWide, 0);
+    $admin = (int) ($db->query("SELECT m.user_id FROM {$p}user_usergroup_map m WHERE m.group_id = 8 ORDER BY m.user_id LIMIT 1")->fetch_row()[0] ?? 0);
+    $db->query("UPDATE {$p}content SET created_by = {$admin} WHERE id = {$siteId}");
+    $params['site_article'] = $siteId;
+    $json = json_encode($params);
+    $save = $db->prepare("UPDATE {$p}extensions SET params = ? WHERE {$pluginWhere}");
+    $save->bind_param('s', $json);
+    $save->execute();
+}
 
 // Optional, Form Bridge end to end (tests/e2e/run.sh form-bridge): copies the real bridged form
 // from the Forms plugin's own test article (`bridge-cf-test`, a Convert Forms binding signed by the

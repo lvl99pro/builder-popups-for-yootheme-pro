@@ -279,6 +279,7 @@ function start() {
   });
 
   let current = null; // the open modal popup, if any
+  let handover = null; // a popup opened from a link inside the current one: opens as soon as it closes
   const queue = []; // modal requests waiting for the current one to close, by priority
   const batch = []; // automatic modal requests made at the same moment, opened by priority
   let modalsShown = 0; // modal popups opened on this page view (for "skip if another opened")
@@ -322,8 +323,9 @@ function start() {
       popup.opener = null;
       if (current === popup) {
         current = null;
-        const next = queue.shift();
-        if (next) open(next.popup, next.trigger, null, true);
+        const next = handover ?? queue.shift();
+        handover = null;
+        if (next) open(next.popup, next.trigger, next.opener ?? null, true);
       }
     });
 
@@ -350,6 +352,16 @@ function start() {
     if (modal && automatic && popup.cfg.skipIfShown && modalsShown > 0 && current !== popup) return;
     // One modal at a time: later ones wait for the current one to close, by priority.
     if (modal && current && current !== popup) {
+      // A link or button inside the open popup ("See the offer") swaps popups at once instead of
+      // waiting for this one to close. Focus later returns to what opened the first popup: the
+      // link that opened the second one is gone with it.
+      if (!automatic && opener && current.dialog?.contains(opener)) {
+        const previous = current;
+        handover = { popup, trigger, opener: previous.opener };
+        previous.opener = null;
+        previous.dialog.close();
+        return;
+      }
       enqueue(queue, { popup, trigger });
       return;
     }

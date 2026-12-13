@@ -50,6 +50,11 @@ final class AdminPage
                 throw new \RuntimeException(I18n::t('Invalid form token, reload the page and try again.'), 403);
             }
 
+            // Creating the article on first use needs the create right too.
+            if ($this->article->find() === null && !$user->authorise('core.create', 'com_content')) {
+                throw new \RuntimeException(I18n::t('Sorry, you are not allowed to edit site-wide popups.'), 403);
+            }
+
             $app->redirect($this->customizerUrl($this->article->ensure()->id));
         }
 

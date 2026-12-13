@@ -55,3 +55,14 @@ it('answers "hides" and "shows" separately', function () {
         ->and((new UrlRules('', '/x'))->hasShow())->toBeFalse()
         ->and((new UrlRules('', ''))->shows('/anything/'))->toBeFalse();
 });
+
+it('matches a pasted URL with percent-encoded characters', function () {
+    $rules = new UrlRules("https://example.com/caf%C3%A9/\n/promo%C3%A7%C3%A3o/*", '/caf%C3%A9/menu');
+    $path = UrlRules::pathFromRequestUri('/caf%C3%A9/');
+
+    expect($path)->toBe('/café/')
+        ->and($rules->allows($path))->toBeTrue()
+        ->and($rules->allows(UrlRules::pathFromRequestUri('/promo%C3%A7%C3%A3o/verao/')))->toBeTrue()
+        ->and($rules->allows(UrlRules::pathFromRequestUri('/caf%C3%A9/menu/')))->toBeFalse()
+        ->and($rules->allows('/cafe/'))->toBeFalse();
+});
