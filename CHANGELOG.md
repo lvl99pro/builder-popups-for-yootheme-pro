@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-13
+
+Upgrading from 0.4.x keeps every popup, its settings and its frequency counters: popup keys stay
+the same (checked page by page on the WordPress and Joomla demo sites), rules typed in older
+versions keep working next to the new pick lists, and on Joomla the existing Site-wide popups
+article is adopted on the first page view. One exception: a custom "Popup key" with accented
+letters gets a new link (see Fixed).
+
 ### Security
 
 - **Joomla: the Site-wide popups article is found by the id the plugin saved, not by its alias

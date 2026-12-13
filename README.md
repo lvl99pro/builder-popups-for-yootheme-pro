@@ -3,18 +3,19 @@
 Popups whose content is a **YOOtheme Pro builder layout**, shown in a native `<dialog>` with
 triggers, frequency caps and accessible defaults. Open source (MIT).
 
-- **Status:** 0.4.1 ([changelog](CHANGELOG.md)). WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0, PHP 8.3+.
+- **Status:** 0.5.0 ([changelog](CHANGELOG.md)). WordPress 6.4+ and Joomla 5/6, YOOtheme Pro 5.0, PHP 8.3+.
 - **Licence:** MIT (GPL-compatible, so it can be combined with WordPress and Joomla). YOOtheme Pro is not included; see `NOTICE`.
 - **Feasibility spike:** [`spike/README.md`](spike/README.md)
 
-## Status — 0.4: WordPress and Joomla (inline element, site-wide popups, triggers, layouts, rules, analytics, A/B tests, five languages)
+## Status — 0.5: WordPress and Joomla (inline element, site-wide popups, triggers, layouts, rules picked from lists, analytics, A/B tests, five languages)
 
 | Works | Not yet |
 |---|---|
 | **Popup** element: nested builder layout; tabs Content / Settings / Rules / Advanced | |
 | Layouts: modal (small / default / large / expand), **fullscreen**, bar top / bottom, **slide-in** bottom right / left (bars and slide-ins are non-modal and keep focus on the page) | |
 | Triggers: load, delay (waits for a visible tab), scroll %, click selector, `#key` links, `[data-popups-open]`, **exit intent** (top edge; touch: fast scroll up after reading 30 %), **element visible**, **inactivity**, **page event** (e.g. `wpcf7mailsent`, Form Bridge `bfforms:sent`) | WP Rocket (commercial): not tested; the free plugins that rewrite HTML/JS are, see below |
-| Frequency: every view, once per session, every N days, stop after `[data-popups-convert]` | |
+| Frequency: every view, once per session, don't show again for N days, stop after `[data-popups-convert]` | |
+| **Builder (0.5)**: "Opens" says how the popup opens (a click on a link or button, or by itself: load, delay, scroll, exit intent, element visible, inactivity, page event) with help per choice; only the settings that choice uses are shown; the popup's name is shown in the builder's tree; the card has "Copy link", the schedule with the site's time zone, and a note when site-wide popups can open by themselves on the same page; less common rules sit behind "Show advanced targeting" | |
 | **Site-wide popups**: WordPress: Appearance → Site-wide popups opens the builder on a private page. Joomla: plugin settings → *Manage site-wide popups* opens the builder on an unpublished article (alias `popups-site-wide`). Their Popup elements render on the whole site | |
 | **Rules**: show/hide on URL patterns, on **pages** picked from a list (WordPress; a picked page or a URL pattern is enough, hide lists always win) and, on Joomla, **menu items** picked from a list of every menu (server, cache-safe), devices and start date (browser), end date (both); dates are read in the site timezone | Other languages: add `modules/popups/languages/<locale>.json` (plus `build/joomla/language/<tag>/` for Joomla) |
 | Consent-aware storage; automatic modals wait for YOOtheme's consent banner | Country rule outside Brazil on real Cloudflare (live test ran from BR only) |
