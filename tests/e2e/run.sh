@@ -53,10 +53,13 @@ node -e '
   try { results = JSON.parse(raw); if (typeof results === "string") results = JSON.parse(results); }
   catch { console.error("e2e: unexpected output:\n" + raw); process.exit(2); }
   let failed = 0;
+  // A result with skip: true could not run here (missing fixture): shown, but not counted.
+  const skipped = results.filter((r) => r.skip);
+  const counted = results.filter((r) => !r.skip);
   for (const r of results) {
-    if (!r.pass) failed++;
-    console.log(`${r.pass ? "PASS" : "FAIL"}  ${r.name}${r.detail ? "  (" + r.detail + ")" : ""}`);
+    if (!r.skip && !r.pass) failed++;
+    console.log(`${r.skip ? "SKIP" : r.pass ? "PASS" : "FAIL"}  ${r.name}${r.detail ? "  (" + r.detail + ")" : ""}`);
   }
-  console.log(`\n${results.length - failed}/${results.length} passed`);
+  console.log(`\n${counted.length - failed}/${counted.length} passed${skipped.length ? `, ${skipped.length} skipped` : ""}`);
   process.exit(failed ? 1 : 0);
 ' "$out"

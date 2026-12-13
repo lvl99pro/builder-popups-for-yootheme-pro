@@ -68,11 +68,17 @@ $meta = '<div class="uk-flex uk-flex-between uk-flex-middle uk-margin-small-bott
     // The runtime warns on a card whose link another card on the page already uses (two popups
     // with the same name and no key would share one link and one frequency counter); the
     // customizer renders elements one by one, so only the browser sees them all.
-    . '<div class="uk-text-meta uk-margin-small-bottom">' . $escape(I18n::t('Link to open it:')) . ' '
+    // "Copy link": handled by popups.js (copyLink) in the customizer frame only.
+    . '<div class="uk-text-meta uk-margin-small-bottom popups-preview__row">' . $escape(I18n::t('Link to open it:')) . ' '
     . sprintf(
         '<code class="popups-preview__link" data-popups-duplicate="%s" style="user-select: all; text-transform: none; letter-spacing: normal">#%s</code>',
         $escape(I18n::t('Another popup on this page has the same link. Give this one a different name or popup key.')),
         $escape($settings->key),
+    )
+    . sprintf(
+        ' <button type="button" class="uk-button uk-button-link uk-margin-small-left" data-popups-copy data-popups-copied="%s">%s</button>',
+        $escape(I18n::t('Copied')),
+        $escape(I18n::t('Copy link')),
     )
     . '</div>';
 

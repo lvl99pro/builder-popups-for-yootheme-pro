@@ -278,5 +278,23 @@ async (page) => {
   await page.evaluate(() => document.getElementById('popups-picker-e2e-3')?.remove());
 
   await page.evaluate(() => document.getElementById('popups-picker-e2e')?.remove());
+  // "Copy link" on a popup card of the preview (popups.js copyLink). WordPress: the customizer is
+  // opened on the fixture page "Popups e2e Delay", which holds a popup. Joomla: no fixture here, so
+  // the check is reported as skipped, not passed.
+  if (pageId !== null) {
+    await page.goto(`${base}/wp-admin/admin-ajax.php?action=yootheme&yootheme=customizer&site=${encodeURIComponent(`${base}/?page_id=${pageId}`)}`).catch(() => {});
+  }
+  const copyButton = page.frameLocator('iframe').first().locator('[data-popups-copy]').first();
+  if (pageId !== null && (await copyButton.waitFor({ timeout: 20000 }).then(() => true, () => false))) {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.replace(/\/+$/, '') });
+    const link = await page.frameLocator('iframe').first().locator('code.popups-preview__link').first().textContent();
+    await copyButton.click();
+    const copied = await copyButton.evaluate(() => navigator.clipboard.readText()).catch((e) => `error: ${e.message}`);
+    check('card: "Copy link" puts the card link on the clipboard', copied === link && /^#popups-/.test(link ?? ''), `${copied} vs ${link}`);
+    check('card: the button says it copied', (await copyButton.textContent())?.trim() !== '' && (await copyButton.getAttribute('data-popups-copied')) === (await copyButton.textContent())?.trim());
+  } else {
+    results.push({ name: 'card: "Copy link"', pass: false, skip: true, detail: pageId === null ? 'Joomla: no fixture page with a popup in this suite' : 'no popup card in the fixture page preview' });
+  }
+
   return results;
 }

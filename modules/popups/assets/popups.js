@@ -697,6 +697,29 @@ export function markDuplicateLinks(root) {
   }
 }
 
+// Customizer: "Copy link" on a popup card copies the card's real link (#key, made on the server).
+// The Clipboard API needs a secure context (https or localhost); without it the link is selected
+// so Ctrl/Cmd+C copies it. Resolves true when the clipboard took it.
+export async function copyLink(button, win = window) {
+  const code = button.closest('.popups-preview__row')?.querySelector('code.popups-preview__link');
+  const link = code?.textContent ?? '';
+  if (!link) return false;
+  button.dataset.popupsLabel ??= button.textContent;
+  try {
+    await win.navigator.clipboard.writeText(link);
+    button.textContent = button.dataset.popupsCopied || button.dataset.popupsLabel;
+    win.setTimeout(() => (button.textContent = button.dataset.popupsLabel), 2000);
+    return true;
+  } catch {
+    const range = win.document.createRange();
+    range.selectNodeContents(code);
+    const selection = win.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    return false;
+  }
+}
+
 if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
   else start();
@@ -706,5 +729,11 @@ if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check, { once: true });
     else check();
     new MutationObserver(check).observe(document.documentElement, { childList: true, subtree: true });
+    document.addEventListener('click', (event) => {
+      const button = event.target instanceof Element ? event.target.closest('[data-popups-copy]') : null;
+      if (!button) return;
+      event.preventDefault();
+      copyLink(button);
+    });
   }
 }

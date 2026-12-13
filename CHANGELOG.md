@@ -21,6 +21,9 @@ All notable changes to this project are documented here. Versions follow [Semant
   always win. "Show on URLs" stays for whole sections (`/blog/*`).
   **Upgrading:** text typed in older versions keeps working. It shows in a "(typed)" field under
   the list until you clear it, and counts together with what you pick.
+- **"Copy link"** on each popup's card in the customizer preview copies the popup's link
+  (`#popups-…`) to paste into a button, image or menu item. On a site without https (other than
+  localhost) the browser refuses the clipboard; the link is then selected, ready for Ctrl/Cmd+C.
 - **Telling items apart:** every result and pick shows its id in faded text before the name
   (`#42 About`), and nested pages, categories, tags and Joomla user groups show their path
   (`Company › About`), so two pages with the same title are no longer indistinguishable.

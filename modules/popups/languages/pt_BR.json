@@ -88,7 +88,6 @@
     "Optional. Popups with the same test name are variations: each visitor gets one of them and keeps it. Their analytics events carry the test name; compare the variations by their popup key. Links to <code>#key</code> always open the named popup.": "Opcional. Pop-ups com o mesmo nome de teste são variações: cada visitante recebe uma delas e a mantém. Os eventos de analytics levam o nome do teste; compare as variações pela chave do pop-up. Links para <code>#chave</code> sempre abrem o pop-up indicado.",
     "Share": "Participação",
     "Weight of this variation against the others of the test, 1–100. Equal weights split visitors evenly.": "Peso desta variação em relação às outras do teste, de 1 a 100. Pesos iguais dividem os visitantes por igual.",
-    "Optional. Names the popup for links and for its frequency counters; empty uses the popup's name. Any link to <code>#key</code> opens the popup: a button, an image or a menu item; <code>/page#key</code> opens it on that page. Change it to show the popup again to visitors who already saw it.": "Opcional. Dá nome ao pop-up para links e para os contadores de frequência; vazio usa o nome do pop-up. Qualquer link para <code>#chave</code> abre o pop-up: um botão, uma imagem ou um item de menu; <code>/pagina#chave</code> o abre nessa página. Altere-a para mostrar o pop-up de novo a quem já o viu.",
     "Link to open it:": "Link para abri-lo:",
     "Another popup on this page has the same link. Give this one a different name or popup key.": "Outro pop-up nesta página tem o mesmo link. Dê a este um nome ou uma chave diferente.",
     "Typed in an older version, still applied together with the list above. Clear it to use only the list.": "Digitado numa versão anterior e ainda aplicado junto com a lista acima. Apague para usar só a lista.",
@@ -144,5 +143,8 @@
     "Popup name": "Nome do pop-up",
     "Shown in the builder, announced by screen readers when the popup opens, and the base of its link (Advanced tab). Required.": "Aparece no builder, é anunciado por leitores de tela quando o pop-up abre e é a base do link dele (aba Avançado). Obrigatório.",
     "Accessible name (older version)": "Nome acessível (versão anterior)",
-    "Typed in an older version and still used instead of the popup name. Clear it to use the popup name.": "Digitado em uma versão anterior e ainda usado no lugar do nome do pop-up. Apague para usar o nome do pop-up."
+    "Typed in an older version and still used instead of the popup name. Clear it to use the popup name.": "Digitado em uma versão anterior e ainda usado no lugar do nome do pop-up. Apague para usar o nome do pop-up.",
+    "Optional. Names the popup for links and for its frequency counters; empty uses the popup's name. The popup's card in the preview shows the resulting link with a \"Copy link\" button. Any link to <code>#key</code> opens the popup: a button, an image or a menu item; <code>/page#key</code> opens it on that page. Change it to show the popup again to visitors who already saw it.": "Opcional. Dá nome ao pop-up para links e para os contadores de frequência; vazio usa o nome do pop-up. O card do pop-up na prévia mostra o link resultante com um botão \"Copiar link\". Qualquer link para <code>#chave</code> abre o pop-up: um botão, uma imagem ou um item de menu; <code>/pagina#chave</code> o abre nessa página. Altere-a para mostrar o pop-up de novo a quem já o viu.",
+    "Copy link": "Copiar link",
+    "Copied": "Copiado"
 }

@@ -72,8 +72,11 @@ A fresh browser gets Joomla's welcome Guided Tour, which sends the next admin pa
 dashboard once; the suite retries. Not covered: clicking through the builder tree to the Rules tab
 (checked by hand, 2026-12-12).
 
-Results on the Horizon demo stacks (YOOtheme Pro 5.0.58), 2026-12-12: WordPress 40/40, Joomla 36/36
-(with the `popups-help` field type check). The Settings tab ("Opens", help per choice, hidden
+Results on the Horizon demo stacks (YOOtheme Pro 5.0.58), 2026-12-12: WordPress 42/42, Joomla 36/36
+(with the `popups-help` field type check). "Copy link" on a preview card is checked on WordPress
+(customizer opened on the fixture page "Popups e2e Delay", clipboard read back); on Joomla this
+suite has no fixture page, so it prints `SKIP` and does not count it. `run.sh` shows a result with
+`skip: true` as SKIP and leaves it out of the total. The Settings tab ("Opens", help per choice, hidden
 fields) and "Popup name" shown in the builder tree (and used by the preview card and the link)
 were checked by hand on WordPress through the builder tree, 2026-12-12.
 Screenshot check by hand inside the customizer (2026-12-12): ids faded before the names, list
