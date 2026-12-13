@@ -35,6 +35,15 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ### Changed
 
+- **"Trigger" is now "Opens"**, and the first choice is **"When someone clicks a link or
+  button"**: a popup that never opens by itself (any link to its key opens it). The other choices
+  read "By itself: after a delay", "By itself: when the visitor is about to leave", and so on.
+  Saved popups keep their trigger.
+- **Settings show only what the chosen opening uses:** the delay, scroll depth, selector,
+  inactivity and event fields are hidden instead of greyed out, and each choice gets its own help
+  text (the exit-intent explanation no longer shows for every trigger). **Devices** moved from
+  Rules to Settings, next to "Opens", and says that a click opens the popup on any device;
+  Devices and Frequency are hidden for click-only popups, where they never applied.
 - **Categories and tags are picked as unique values:** WordPress `taxonomy:slug`
   (`category:news`, `post_tag:news`), Joomla `category:<id>` / `tag:<id>`. Before, a category and a
   tag with the same slug (or id) were the same pick and both matched. Values typed in older versions

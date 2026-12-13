@@ -51,11 +51,13 @@ async (page) => {
     base: typeof window.$fields?.FieldText?.extends === 'object',
     http: typeof window.yootheme?.http === 'function',
     vue: String(window.Vue?.version ?? ''),
+    help: typeof window.$fields?.FieldPopupsHelp === 'object',
   })).catch(() => ({}));
   check('compat: YOOtheme field registry (window.$fields)', compat.fields);
   check('compat: YOOtheme base field ($fields.FieldText.extends)', compat.base);
   check('compat: YOOtheme HTTP client (window.yootheme.http)', compat.http);
   check('compat: Vue 2 (render functions written for 2.7)', compat.vue.startsWith('2.'), compat.vue);
+  check('field: help field type for the chosen trigger (popups-help) is registered', compat.help);
   if (!ready) {
     return results;
   }

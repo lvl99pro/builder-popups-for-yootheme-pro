@@ -406,4 +406,11 @@ if (missingApi.length) {
             ]);
         },
     };
+
+    // Field type `popups-help`: no input, only the label and description YOOtheme draws around
+    // every field. With a `show` condition it gives help for the option chosen in another field.
+    registry.FieldPopupsHelp = {
+        extends: registry.FieldText.extends,
+        render: (h) => h('div', { attrs: { 'data-popups-help': '' } }),
+    };
 }
