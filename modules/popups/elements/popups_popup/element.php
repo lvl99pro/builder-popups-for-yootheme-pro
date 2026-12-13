@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace YOOtheme;
 
 use Popups\Assets;
+use Popups\Gate;
 use Popups\Nesting;
 use Popups\Page;
 use Popups\PopupSettings;
@@ -98,7 +99,13 @@ return [
             if (!$isCustomizer) {
                 $path = UrlRules::pathFromRequestUri((string) ($_SERVER['REQUEST_URI'] ?? '/'));
 
-                if (!PopupSettings::fromProps($node->props, SiteTimezone::get())->renderableAt($path, time(), Visitor::isLoggedIn(), Visitor::roles(), Visitor::menuItem(), Page::current())) {
+                $settings = PopupSettings::fromProps($node->props, SiteTimezone::get());
+                if (!$settings->renderableAt($path, time(), Visitor::isLoggedIn(), Visitor::roles(), Visitor::menuItem(), Page::current())) {
+                    return false;
+                }
+
+                // 0.7: the site's own code may still say no (WordPress filter / Joomla event, see Gate).
+                if (!Gate::allows($settings)) {
                     return false;
                 }
             }

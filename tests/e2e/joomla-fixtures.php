@@ -68,8 +68,28 @@ $v06 = static function (DateTimeZone $tz) use ($popup, $headline, $html, $node, 
     ];
 };
 
+// 0.7: JS API (window.BuilderPopups), the server-side hook (a test hook hides "gated") and a
+// site-registered consent manager (window.BuilderPopupsConsent).
+$v07 = static fn(DateTimeZone $tz): array => [
+    $host,
+    $html('<script>(window.BuilderPopups = window.BuilderPopups || []).push(function (api) { window.popupsE2eQueued = api.keys(); }); document.addEventListener("popups:ready", function (e) { window.popupsE2eReady = e.detail.keys; });</script>'),
+    $popup(['title' => 'API A', 'trigger' => 'click', 'popup_key' => 'api-a'], [$headline('E2E-API-A')]),
+    $popup(['title' => 'API B', 'trigger' => 'click', 'popup_key' => 'api-b'], [$headline('E2E-API-B')]),
+    $popup(['title' => 'API bar', 'layout' => 'bar-bottom', 'trigger' => 'click', 'popup_key' => 'api-bar'], [$headline('E2E-API-BAR')]),
+    $popup(['title' => 'API off', 'trigger' => 'click', 'popup_key' => 'api-off', 'weekdays' => 'custom']
+        + array_fill_keys(array_map(static fn(string $d): string => "weekday_{$d}", array_values(array_diff(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], [strtolower((new DateTimeImmutable('now', $tz))->format('D'))]))), true), [$headline('E2E-API-OFF')]),
+    $popup(['title' => 'Gated', 'trigger' => 'click', 'popup_key' => 'gated'], [$headline('E2E-GATED')]),
+];
+$consent = [
+    $host,
+    $html('<script>window.popupsE2eBanner = true; window.BuilderPopupsConsent = { hasConsent: function (c) { return c === "statistics"; }, bannerVisible: function () { return window.popupsE2eBanner; } };</script>'),
+    $popup(['title' => 'Consent wait', 'trigger' => 'load', 'frequency' => 'days', 'days' => 7, 'popup_key' => 'consent-wait'], [$headline('E2E-CONSENT')]),
+];
+
 $scenarios = [
     'v06' => $v06(new DateTimeZone($c->offset ?: 'UTC')),
+    'v07' => $v07(new DateTimeZone($c->offset ?: 'UTC')),
+    'consent' => $consent,
     'delay' => [$host, $popup(['title' => 'Newsletter offer', 'trigger' => 'delay', 'delay' => 1, 'frequency' => 'session'], [
         $headline('E2E-DELAY-CONTENT'),
         $html('<input type="email" class="uk-input" aria-label="Email"><img src="/e2e-lazy-probe.png" alt="">'),
@@ -339,6 +359,58 @@ if ($mode !== 'cleanup') {
     $set->execute();
     // SEF URL of an item in a menu without a home item: /index.php/<alias>.
     $urls['menu-item'] = "/index.php/{$menuAlias}";
+}
+
+// 0.7: the documented event, as a site plugin would listen to it: a system plugin "popupse2egate"
+// that hides the popup "gated". Files plus its #__extensions row; both removed by "cleanup".
+$gateDir = '/var/www/html/plugins/system/popupse2egate';
+$db->query("DELETE FROM {$p}extensions WHERE type = 'plugin' AND folder = 'system' AND element = 'popupse2egate'");
+if (is_dir($gateDir)) {
+    array_map('unlink', glob("{$gateDir}/services/*.php") ?: []);
+    @rmdir("{$gateDir}/services");
+    array_map('unlink', glob("{$gateDir}/*.xml") ?: []);
+    @rmdir($gateDir);
+}
+if ($mode !== 'cleanup') {
+    mkdir("{$gateDir}/services", 0755, true);
+    file_put_contents("{$gateDir}/popupse2egate.xml", '<?xml version="1.0" encoding="utf-8"?><extension type="plugin" group="system" method="upgrade"><name>Builder Popups e2e gate</name><version>1.0.0</version><files><folder plugin="popupse2egate">services</folder></files></extension>');
+    file_put_contents("{$gateDir}/services/provider.php", <<<'PHP'
+<?php
+// Builder Popups e2e: hides the popup "gated" through the onBuilderPopupsShow event.
+use Joomla\CMS\Extension\PluginInterface;
+use Joomla\CMS\Plugin\CMSPlugin;
+use Joomla\DI\Container;
+use Joomla\DI\ServiceProviderInterface;
+use Joomla\Event\DispatcherInterface;
+use Joomla\Event\Event;
+use Joomla\Event\SubscriberInterface;
+
+return new class implements ServiceProviderInterface {
+    public function register(Container $container): void
+    {
+        $container->set(PluginInterface::class, static function (Container $container): PluginInterface {
+            $plugin = new class(['name' => 'popupse2egate', 'type' => 'system']) extends CMSPlugin implements SubscriberInterface {
+                public static function getSubscribedEvents(): array
+                {
+                    return ['onBuilderPopupsShow' => 'gate'];
+                }
+
+                public function gate(Event $event): void
+                {
+                    if (($event->getArgument('popup')['key'] ?? '') === 'popups-gated') {
+                        $event->setArgument('show', false);
+                    }
+                }
+            };
+            $plugin->setDispatcher($container->get(DispatcherInterface::class));
+
+            return $plugin;
+        });
+    }
+};
+PHP);
+    $db->query("INSERT INTO {$p}extensions (package_id, name, type, element, folder, client_id, enabled, access, protected, locked, manifest_cache, params, custom_data, ordering, state)
+        VALUES (0, 'plg_system_popupse2egate', 'plugin', 'popupse2egate', 'system', 0, 1, 1, 0, 0, '{}', '{}', '', 0, 0)");
 }
 
 echo json_encode($mode === 'cleanup' ? ['cleanup' => count($scenarios) + 1] : $urls, JSON_UNESCAPED_SLASHES), "\n";

@@ -12,6 +12,10 @@ if (!function_exists('add_action')) {
     return [];
 }
 
+// Developers: add_filter('builder_popups_show', fn(bool $show, array $popup): bool => …, 10, 2).
+// $popup = ['key' => 'popups-…', 'name' => …, 'layout' => …, 'trigger' => …].
+\Popups\Gate::use(static fn(bool $show, array $popup): bool => (bool) apply_filters('builder_popups_show', $show, $popup));
+
 return [
     // Live pick lists of the Popup element (field type `popups-picker`); YOOtheme's guard: edit rights (+ CSRF on POST).
     'routes' => [

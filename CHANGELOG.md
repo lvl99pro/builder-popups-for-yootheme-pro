@@ -4,6 +4,26 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## [Unreleased]
 
+### Added
+
+- **JavaScript API** `window.BuilderPopups`: `open(key)`, `close(key?)`, `isOpen(key)`, `keys()`,
+  plus the event `popups:ready`. Keys work with or without `popups-` and `#`. Code that runs
+  earlier can queue functions in `window.BuilderPopups`. An opening by the API counts like a click
+  (no caps), keeps the dates and days, and reports `trigger: 'api'`.
+- **Server-side hook** to hide a popup after its builder rules: the WordPress filter
+  `builder_popups_show` and the Joomla event `onBuilderPopupsShow` (argument `show`).
+- **Consent banners from Complianz and CookieYes** (WordPress): automatic modals wait while their
+  banner is on screen, and storage and analytics follow the visitor's choice. Checked live with
+  Complianz 7.5.9 and CookieYes 3.6.0.
+- **Any other consent tool** (e.g. on Joomla): `window.BuilderPopupsConsent` with
+  `hasConsent(category)`, optional `bannerVisible()` and `pending()`, and the events
+  `popups:consent-init` / `popups:consent-change`.
+
+### Changed
+
+- Pausing YouTube and Vimeo on close sends the message to the player's own origin instead of
+  `*`, and only to real player URLs (checked live again with both players).
+
 ## [0.6.0] - 2026-12-13
 
 ### Added

@@ -96,6 +96,7 @@ namespace Joomla\CMS\Application {
     interface CMSApplicationInterface
     {
         public function enqueueMessage(string $msg, string $type = 'message'): void;
+        public function getDispatcher(): \Joomla\Event\DispatcherInterface;
     }
 
     abstract class CMSApplication implements CMSApplicationInterface
@@ -194,6 +195,24 @@ namespace Joomla\Event {
     {
         /** @return array<string, string|array<int, mixed>> */
         public static function getSubscribedEvents(): array;
+    }
+
+    interface EventInterface
+    {
+        public function getArgument(string $name, mixed $default = null): mixed;
+    }
+
+    class Event implements EventInterface
+    {
+        /** @param array<string, mixed> $arguments */
+        public function __construct(string $name, array $arguments = []) {}
+        public function getArgument(string $name, mixed $default = null): mixed {}
+        public function setArgument(string $name, mixed $value): static {}
+    }
+
+    interface DispatcherInterface
+    {
+        public function dispatch(string $name, ?EventInterface $event = null): EventInterface;
     }
 }
 
