@@ -44,3 +44,15 @@ it('collects top-level popups in document order and ignores other elements', fun
 
     expect($titles)->toBe(['A', 'B']);
 });
+
+it('starts a new site-wide layout with an empty section, row and column', function () {
+    $json = SiteLayout::jsonFromContent(SiteLayout::STARTER);
+    $layout = json_decode((string) $json);
+
+    expect($layout->type)->toBe('layout')
+        ->and($layout->children[0]->type)->toBe('section')
+        ->and($layout->children[0]->children[0]->type)->toBe('row')
+        ->and($layout->children[0]->children[0]->children[0]->type)->toBe('column')
+        ->and(SiteLayout::popups($layout))->toBe([])
+        ->and(SiteLayout::jsonFromContent(SiteLayout::EMPTY))->toBe('{"type":"layout","children":[]}');
+});

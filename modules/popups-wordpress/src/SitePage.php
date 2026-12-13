@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Popups\WordPress;
 
+use Popups\SiteLayout;
+
 /**
  * The private "Site-wide popups" page. It is edited with the YOOtheme builder like any page; its
  * Popup elements are rendered on the whole site by RenderSitePopups.
@@ -11,7 +13,6 @@ namespace Popups\WordPress;
 final class SitePage
 {
     public const OPTION = 'popups_site_page';
-    private const EMPTY_LAYOUT = '<!-- {"type":"layout","children":[]} -->';
 
     public function find(): ?\WP_Post
     {
@@ -29,6 +30,13 @@ final class SitePage
         $post = $this->find();
 
         if ($post !== null) {
+            // Created empty by an older version and never edited: give it the starter layout.
+            if ($post->post_content === SiteLayout::EMPTY) {
+                wp_update_post(['ID' => $post->ID, 'post_content' => SiteLayout::STARTER]);
+
+                return $this->find() ?? $post;
+            }
+
             return $post;
         }
 
@@ -36,7 +44,7 @@ final class SitePage
             'post_type' => 'page',
             'post_status' => 'private',
             'post_title' => 'Site-wide popups',
-            'post_content' => self::EMPTY_LAYOUT,
+            'post_content' => SiteLayout::STARTER,
         ], true);
 
         if (is_wp_error($id)) {

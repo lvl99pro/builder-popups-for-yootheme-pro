@@ -59,6 +59,8 @@ function restore_current_blog(): bool {}
  * @return int|WP_Error
  */
 function wp_insert_post(array $postarr, bool $wp_error = false): int|WP_Error {}
+/** @param array<string, mixed> $postarr */
+function wp_update_post(array $postarr, bool $wp_error = false): int|WP_Error {}
 /** @phpstan-assert-if-true WP_Error $thing */
 function is_wp_error(mixed $thing): bool {}
 function get_queried_object(): object|null {}

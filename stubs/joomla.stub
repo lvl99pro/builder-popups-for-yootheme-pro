@@ -63,6 +63,7 @@ namespace Joomla\CMS\User {
     class User
     {
         public bool $guest = true;
+        public int $id = 0;
         /** @return array<int, int|string> */
         public function getAuthorisedGroups(): array {}
         public function authorise(string $action, ?string $asset = null): bool {}

@@ -55,6 +55,13 @@ All notable changes to this project are documented here. Versions follow [Semant
   text (the exit-intent explanation no longer shows for every trigger). **Devices** moved from
   Rules to Settings, next to "Opens", and says that a click opens the popup on any device;
   Devices and Frequency are hidden for click-only popups, where they never applied.
+- **Joomla: the plugin is enabled when first installed.** Joomla installs plugins disabled and
+  nothing said so; updates keep whatever the site chose.
+- **Joomla: "Manage site-wide popups" no longer leaves the plugin locked** (checked out) when the
+  button is used from the plugin's settings.
+- **The Site-wide popups page/article opens ready to add a popup** (one empty section, row and
+  column) instead of asking for "New Layout" first. One created empty by an older version gets
+  the same start the next time it is opened from the plugin's page.
 - **Categories and tags are picked as unique values:** WordPress `taxonomy:slug`
   (`category:news`, `post_tag:news`), Joomla `category:<id>` / `tag:<id>`. Before, a category and a
   tag with the same slug (or id) were the same pick and both matched. Values typed in older versions

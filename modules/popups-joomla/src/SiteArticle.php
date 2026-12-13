@@ -8,6 +8,7 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\Table\Content;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
+use Popups\SiteLayout;
 
 /**
  * The unpublished "Site-wide popups" article. It is edited with the YOOtheme builder like any
@@ -17,7 +18,6 @@ use Joomla\Database\ParameterType;
 final class SiteArticle
 {
     public const ALIAS = 'popups-site-wide';
-    private const EMPTY_LAYOUT = '<!-- {"type":"layout","children":[]} -->';
     private const TRASHED = -2;
 
     /** @return object{id: int, catid: int, state: int, title: string, fulltext: string}|null */
@@ -61,6 +61,26 @@ final class SiteArticle
         $article = $this->find();
 
         if ($article !== null) {
+            // Created empty by an older version and never edited: give it the starter layout.
+            if ($article->fulltext === SiteLayout::EMPTY) {
+                $db = $this->db();
+                $starter = SiteLayout::STARTER;
+                $empty = SiteLayout::EMPTY;
+                $id = $article->id;
+                $db->setQuery(
+                    $db->createQuery()
+                        ->update($db->quoteName('#__content'))
+                        ->set($db->quoteName('fulltext') . ' = :starter')
+                        ->where($db->quoteName('id') . ' = :id')
+                        ->where($db->quoteName('fulltext') . ' = :empty')
+                        ->bind(':starter', $starter)
+                        ->bind(':id', $id, ParameterType::INTEGER)
+                        ->bind(':empty', $empty),
+                )->execute();
+
+                return $this->find() ?? $article;
+            }
+
             return $article;
         }
 
@@ -69,7 +89,7 @@ final class SiteArticle
             'title' => 'Site-wide popups',
             'alias' => self::ALIAS,
             'introtext' => '',
-            'fulltext' => self::EMPTY_LAYOUT,
+            'fulltext' => SiteLayout::STARTER,
             'state' => 0,
             'catid' => $this->categoryId(),
             'access' => 1,
