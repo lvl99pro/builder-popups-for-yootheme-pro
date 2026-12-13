@@ -133,5 +133,10 @@
     "Remove all picked items?": "Remover todos os itens escolhidos?",
     "Remove selected": "Remover selecionados",
     "Clear all": "Remover todos",
-    "Select to remove": "Selecionar para remover"
+    "Select to remove": "Selecionar para remover",
+    "Filter picked": "Filtrar escolhidos",
+    "Show all": "Mostrar todos",
+    "Show less": "Mostrar menos",
+    "More results: type to narrow the search": "Há mais resultados: digite para refinar a busca",
+    "Results": "Resultados"
 }

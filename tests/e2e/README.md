@@ -52,13 +52,19 @@ the conversion was saved; no notification mail reached `/tmp/joomla-mail.eml` th
 
 `tests/e2e/run.sh picker` logs in as an administrator (`POPUPS_E2E_LOGIN=user:password`), opens
 the customizer and checks the route `popups/options` (search, unknown source, malformed input,
-**401 for a visitor without a session**, WordPress pages searched in the database) and the field
+**401 for a visitor without a session**, WordPress pages searched in the database, a page found
+by its id, term values unique per taxonomy (`taxonomy:slug`, Joomla `category:<id>`/`tag:<id>`),
+Joomla user groups with their path, **600 picks sent by POST answered with 200** (a GET that long
+is an HTTP 414)) and the field
 `popups-picker`, mounted with YOOtheme's own Vue and field registry: typing lists matches, Enter
 before the answer picks nothing, arrows/Enter/Escape/Backspace, ARIA combobox attributes, and
 removing many: mark picks (aria-pressed) then "Remove selected", "Clear all" (asks first;
 cancelling keeps the picks). playwright-cli takes over native dialogs, so the suite replaces
 `window.confirm`. Cache: repeating a search and opening a field whose picks were already seen make
-no request (counted with Playwright's request event). On
+no request (counted with Playwright's request event). Many picks: 30 picks show 20 chips, "Show
+all" shows 30, "Filter picked" narrows them. Also: the faded id before each option, the
+`aria-live` results count, and that YOOtheme still provides what the field uses (`$fields`,
+`FieldText.extends`, `yootheme.http`, Vue 2). On
 WordPress it needs the fixture page "Popups e2e Delay". On Joomla pass the customizer path with
 the template style id, e.g. `POPUPS_E2E_BASE=http://localhost:8090 POPUPS_E2E_URLS=<any {} file>
 POPUPS_E2E_CUSTOMIZER='/administrator/index.php?option=com_ajax&templateStyle=9&p=customizer&format=html'`.
@@ -66,13 +72,16 @@ A fresh browser gets Joomla's welcome Guided Tour, which sends the next admin pa
 dashboard once; the suite retries. Not covered: clicking through the builder tree to the Rules tab
 (checked by hand, 2026-12-12).
 
-Results on the Horizon demo stacks (YOOtheme Pro 5.0.58), 2026-12-12: WordPress 26/26, Joomla 23/23.
+Results on the Horizon demo stacks (YOOtheme Pro 5.0.58), 2026-12-12: WordPress 39/39, Joomla 35/35.
+Screenshot check by hand inside the customizer (2026-12-12): ids faded before the names, list
+scrolls, results count hidden. Not seen on screen: the "More results" notice (the demo has fewer
+than 50 matching pages; covered by the unit tests).
 
 Cost, measured 2026-12-12 on WordPress with 3,035 pages and 3,000 tags (generated, then deleted):
 one answer of the route takes 3.2 ms and ~0.25 MB for pages, 1.7 ms and ~0.15 MB for tags (it was
 18.6 ms and 7.9 MB before tags were searched in the database); the whole request seen by the
 browser, WordPress boot included, has a median of 11 ms. Requests are debounced (250 ms), each answer is kept 5 minutes in the browser (shared by the
-fields), and the script is 4.5 KB gzipped, loaded only in the customizer; nothing runs on the site.
+fields), and the script is 5.6 KB gzipped, loaded only in the customizer; nothing runs on the site.
 
 ## Country rule on real Cloudflare (manual, 2026-12-11)
 
@@ -113,7 +122,8 @@ settings (e.g. a YOOtheme starter: `sef_ids` 0, `sef_rewrite` on), set `sef_ids`
 `/<id>-<alias>` path does not match the `*/popups-e2e-site-a*` rules, and the 301 from `/index.php/…`
 drops the `https://` referrer the source check sends. Both fixtures overwrite the site-wide
 page/article, and `cleanup` deletes the Joomla one: back them up first on a site that has its own.
-Result 2026-12-12 (0.4.1-dev, Horizon starters, YOOtheme 5.0.58): WordPress 108/108, Joomla 111/111.
+Result 2026-12-12 (0.5.0-dev, Horizon starters, YOOtheme 5.0.58): WordPress 110/110, Joomla 113/113
+(with the picked category vs same-slug tag scenario).
 
 ## Against a static export (Bifrost)
 

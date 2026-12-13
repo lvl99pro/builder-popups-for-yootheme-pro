@@ -45,16 +45,31 @@ async (page) => {
     }
   }
   check('picker: field registered in the customizer', ready, ready ? '' : page.url());
+  // Compatibility: the YOOtheme internals the field relies on (undocumented, may change).
+  const compat = await page.evaluate(() => ({
+    fields: typeof window.$fields === 'object' && window.$fields !== null,
+    base: typeof window.$fields?.FieldText?.extends === 'object',
+    http: typeof window.yootheme?.http === 'function',
+    vue: String(window.Vue?.version ?? ''),
+  })).catch(() => ({}));
+  check('compat: YOOtheme field registry (window.$fields)', compat.fields);
+  check('compat: YOOtheme base field ($fields.FieldText.extends)', compat.base);
+  check('compat: YOOtheme HTTP client (window.yootheme.http)', compat.http);
+  check('compat: Vue 2 (render functions written for 2.7)', compat.vue.startsWith('2.'), compat.vue);
   if (!ready) {
     return results;
   }
 
   // --- route -----------------------------------------------------------------------------------
   const ask = (query) => page.evaluate((q) => window.yootheme.http('popups/options').query(q).get().json(), query);
-  const roles = await ask({ source: 'roles', search: 'admin', picked: '[]' });
+  const askNames = (body) => page.evaluate((b) => window.yootheme.http('popups/options').post(b).res().then((r) => r.json().then((j) => ({ status: r.status, json: j }))), body);
+  const roles = (await ask({ source: 'roles', search: 'admin' })).options;
   check('route: roles search finds the administrator role', roles.some((o) => /administrator/i.test(o.text)), JSON.stringify(roles));
-  check('route: unknown source answers nothing', (await ask({ source: 'users', search: '', picked: '[]' })).length === 0);
-  check('route: malformed picked is ignored', Array.isArray(await ask({ source: 'roles', search: '', picked: '{bad' })));
+  check('route: groups carry their parents and id', !isJoomla || roles.some((o) => o.text.includes(' › ') && /^#\d+$/.test(o.hint ?? '')), JSON.stringify(roles[0]));
+  check('route: unknown source answers nothing', (await ask({ source: 'users', search: '' })).options.length === 0);
+  check('route: malformed picked is ignored', Array.isArray((await ask({ source: 'roles', search: '', picked: '{bad' })).options));
+  const terms = (await ask({ source: 'terms', search: '' })).options;
+  check('route: terms are stored as unique values (taxonomy:slug / category:<id>)', terms.length > 0 && terms.every((o) => /^[a-z0-9_-]+:[^:]+$/.test(o.value)), JSON.stringify(terms.slice(0, 2)));
 
   // The absolute URL the client used, fetched again without the editor's cookies: YOOtheme's route
   // guard must refuse it.
@@ -65,15 +80,22 @@ async (page) => {
   });
   check('route: refuses visitors without a session', anonymous === 401 || anonymous === 403, anonymous);
 
+  // Hundreds of picks: names are asked by POST (a GET URL failed with HTTP 414 from ~600).
+  const many = Array.from({ length: 600 }, (_, i) => String(900000 + i));
+  const named = await askNames({ source: isJoomla ? 'roles' : 'pages', search: '', picked: many });
+  check('route: names of 600 picks by POST (no URL length limit)', named.status === 200 && Array.isArray(named.json.options), named.status);
+
   let pageId = null;
   if (!isJoomla) {
-    const found = await ask({ source: 'pages', search: 'e2e Delay', picked: '[]' });
-    pageId = found.find((o) => o.text === 'Popups e2e Delay')?.value ?? null;
+    const found = (await ask({ source: 'pages', search: 'e2e Delay' })).options;
+    const delay = found.find((o) => o.text === 'Popups e2e Delay');
+    pageId = delay?.value ?? null;
     check('route: pages are searched by title in the database', pageId !== null, JSON.stringify(found.slice(0, 3)));
-    const byId = await ask({ source: 'pages', search: String(pageId), picked: '[]' });
+    check('route: a page carries its id as a hint', delay?.hint === `#${pageId}`, JSON.stringify(delay));
+    const byId = (await ask({ source: 'pages', search: String(pageId) })).options;
     check('route: a page id typed as the search finds that page', byId.some((o) => o.value === pageId));
-    const picked = await ask({ source: 'pages', search: 'zz-no-such-page', picked: JSON.stringify([pageId]) });
-    check('route: picked pages come back even when they do not match', picked.length === 1 && picked[0].value === pageId, JSON.stringify(picked));
+    const picked = await askNames({ source: 'pages', search: '', picked: [pageId] });
+    check('route: names asked by POST answer exactly the picks', picked.json.options.length === 1 && picked.json.options[0].value === pageId, JSON.stringify(picked.json));
   }
 
   // --- field -----------------------------------------------------------------------------------
@@ -120,6 +142,11 @@ async (page) => {
     )
     .then(() => true, () => false);
   check('field: typing lists matching options', listed);
+  const optionId = await page.locator('#popups-picker-e2e [role="option"] .popups-picker-id').first().textContent().catch(() => '');
+  check('field: options show the id, faded, in front of the name', isJoomla ? /^#\d+$/.test(optionId) : optionId === `#${pageId}`, optionId);
+  await page.waitForTimeout(300);
+  const status = await page.locator('#popups-picker-e2e [data-popups-picker="status"]').textContent();
+  check('field: the result count is announced (aria-live)', /: \d+/.test(status ?? ''), status);
   check('field: expanded while open', (await input.getAttribute('aria-expanded')) === 'true');
   const options = await page.locator('#popups-picker-e2e [role="option"]').count();
   if (options > 1) {
@@ -157,7 +184,7 @@ async (page) => {
   await page.waitForTimeout(800);
   check('cache: repeating a search asks the server nothing', routeRequests === before, `${routeRequests - before} new request(s)`);
   const seen = await page.evaluate(() => [...document.querySelectorAll('#popups-picker-e2e [role="option"]')].map((o) => o.textContent));
-  const firstValue = await page.evaluate(async (src) => (await window.yootheme.http('popups/options').query({ source: src, search: '', picked: '[]' }).get().json())[0]?.value, source);
+  const firstValue = await page.evaluate(async (src) => (await window.yootheme.http('popups/options').query({ source: src, search: '', picked: '[]' }).get().json()).options[0]?.value, source);
   // A field opened later with a pick whose name the cache already has.
   const beforeSecond = routeRequests;
   await page.evaluate(({ src, value }) => {
@@ -174,7 +201,10 @@ async (page) => {
     });
   }, { src: source, value: firstValue });
   await page.waitForTimeout(600);
-  const secondLabel = await page.evaluate(() => document.querySelector('#popups-picker-e2e-2 .uk-label button[aria-pressed]')?.textContent ?? '');
+  const secondLabel = await page.evaluate(() => {
+    const button = document.querySelector('#popups-picker-e2e-2 [data-popups-picker="pick"]');
+    return button ? [...button.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('') : '';
+  });
   check('cache: a field opened later shows names already seen without asking', routeRequests === beforeSecond && secondLabel !== '' && secondLabel !== firstValue, `${routeRequests - beforeSecond} request(s), label "${secondLabel}" (${seen.length} seen)`);
   await page.evaluate(() => document.getElementById('popups-picker-e2e-2')?.remove());
   await input.fill('');
@@ -219,6 +249,31 @@ async (page) => {
   check('remove many: "Clear all" asks first, and cancelling keeps the picks', !!asked && (await value()).length === 3, asked);
   await clearAll(true);
   check('remove many: "Clear all" (after confirming) removes every pick', (await value()).length === 0);
+
+  // --- many picks: collapsed after 20, "Show all", filter -------------------------------------
+  await page.evaluate((src) => {
+    const host = document.body.appendChild(document.createElement('div'));
+    host.id = 'popups-picker-e2e-3';
+    host.style.cssText = 'position:fixed;top:10px;right:10px;width:380px;z-index:99999;background:#fff;padding:10px';
+    const mount = host.appendChild(document.createElement('div'));
+    const values = { value: Array.from({ length: 30 }, (_, i) => String(900000 + i)) };
+    new window.Vue({
+      el: mount,
+      provide: { Fields: { evaluate: () => true } },
+      data: () => ({ values }),
+      render(h) {
+        return h(window.$fields.FieldPopupsPicker, { props: { field: { name: 'value', label: 'E2E 3', source: src }, values: this.values } });
+      },
+    });
+  }, source);
+  await page.waitForTimeout(600);
+  const chips3 = () => page.locator('#popups-picker-e2e-3 [data-popups-picker="pick"]').count();
+  check('many picks: only the first 20 labels show', (await chips3()) === 20, await chips3());
+  await page.locator('#popups-picker-e2e-3 [data-popups-picker="show-all"]').click();
+  check('many picks: "Show all" shows all 30', (await chips3()) === 30, await chips3());
+  await page.locator('#popups-picker-e2e-3 [data-popups-picker="filter"]').fill('900025');
+  check('many picks: the filter narrows the labels', (await chips3()) === 1, await chips3());
+  await page.evaluate(() => document.getElementById('popups-picker-e2e-3')?.remove());
 
   await page.evaluate(() => document.getElementById('popups-picker-e2e')?.remove());
   return results;

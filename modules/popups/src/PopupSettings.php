@@ -372,7 +372,7 @@ final class PopupSettings
     {
         $parts = preg_split('/[\s,;]+/', strtolower(self::text($value)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
-        return array_values(array_unique(array_filter($parts, static fn(string $s): bool => preg_match('/^[a-z0-9%_.-]+$/', $s) === 1)));
+        return array_values(array_unique(array_filter($parts, static fn(string $s): bool => preg_match('/^[a-z0-9%_.-]+(:[a-z0-9%_.-]+)?$/', $s) === 1)));
     }
 
     /** "Newsletter Test" → 'newsletter-test'; '' when nothing is left. */

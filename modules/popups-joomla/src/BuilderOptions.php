@@ -6,6 +6,7 @@ namespace Popups\Joomla;
 
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
+use Joomla\CMS\Log\Log;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
 use Popups\OptionSearch;
@@ -15,8 +16,9 @@ use YOOtheme\Http\Response;
 /**
  * Choices for the Popup element's pick lists (field type `popups-picker`): content types,
  * categories and tags, languages, user groups. Answered by GET popups/options while the editor
- * types, so an item created after the customizer opened shows up. The values are what the rules compare on the site: the view or
- * component name, category and tag aliases, language tags, user group ids.
+ * types, so an item created after the customizer opened shows up. The values are what the rules
+ * compare on the site: the view or component name, `category:<id>` / `tag:<id>`, language tags,
+ * user group ids.
  */
 final class BuilderOptions
 {
@@ -36,9 +38,19 @@ final class BuilderOptions
     {
         return $response->withJson(OptionSearch::answer(
             self::source(...),
-            $request->getQueryParam('source'),
-            $request->getQueryParam('search'),
-            $request->getQueryParam('picked'),
+            $request->getParam('source'),
+            $request->getParam('search'),
+            $request->getParam('picked'),
+            static function (string $line): void {
+                // Joomla writes only its own "system" category by default: give ours a file,
+                // administrator/logs/popups.php, registered once per request.
+                static $ready = false;
+                if (!$ready) {
+                    Log::addLogger(['text_file' => 'popups.php'], Log::ERROR, ['popups']);
+                    $ready = true;
+                }
+                Log::add($line, Log::ERROR, 'popups');
+            },
         ));
     }
 
@@ -90,12 +102,13 @@ final class BuilderOptions
     }
 
     /**
-     * Categories and tags, searched in the database (by title or alias, at most LIMIT each) plus
-     * the ones already picked, so a site with thousands of tags stays fast.
+     * Categories and tags, searched in the database (by title or alias, LIMIT + 1 each) plus the
+     * ones asked by name. The value is `category:<id>` / `tag:<id>`: an alias is unique only among
+     * siblings, and a bare id can be both a category and a tag. The name carries the parents.
      *
      * @param list<string> $picked
      *
-     * @return list<array{label: string, options: list<array{text: string, value: string}>}>
+     * @return list<array{label: string, options: list<array{text: string, value: string, hint: string}>}>
      */
     private static function terms(DatabaseInterface $db, string $search, array $picked): array
     {
@@ -103,42 +116,53 @@ final class BuilderOptions
         $extension = 'com_content';
         $like = '%' . addcslashes($search, '%_\\') . '%';
         $tables = [
-            Text::_('JCATEGORIES') => ['#__categories', true],
-            Text::_('JTAG') => ['#__tags', false],
+            'category' => [Text::_('JCATEGORIES'), '#__categories'],
+            'tag' => [Text::_('JTAG'), '#__tags'],
         ];
 
         $groups = [];
-        foreach ($tables as $label => [$table, $isCategory]) {
-            $query = static function () use ($db, $table, $isCategory, &$published, &$extension) {
+        foreach ($tables as $kind => [$label, $table]) {
+            $query = static function () use ($db, $table, $kind, &$published, &$extension) {
                 $query = $db->createQuery()
-                    ->select($db->quoteName(['title', 'alias', 'level']))
+                    ->select($db->quoteName(['id', 'title', 'lft', 'rgt']))
                     ->from($db->quoteName($table))
                     ->where($db->quoteName('published') . ' = :published')
+                    ->where($db->quoteName('level') . ' > 0')
                     ->bind(':published', $published, ParameterType::INTEGER)
                     ->order($db->quoteName('lft') . ' ASC');
 
-                return $isCategory
+                return $kind === 'category'
                     ? $query->where($db->quoteName('extension') . ' = :extension')->bind(':extension', $extension)
-                    : $query->where($db->quoteName('level') . ' > 0');
+                    : $query;
             };
 
-            $rows = [];
-            if ($picked !== []) {
-                $rows = $db->setQuery($query()->whereIn($db->quoteName('alias'), $picked, ParameterType::STRING))->loadObjectList();
+            $ids = [];
+            foreach ($picked as $value) {
+                if (str_starts_with($value, "{$kind}:") && ctype_digit(substr($value, strlen($kind) + 1))) {
+                    $ids[] = (int) substr($value, strlen($kind) + 1);
+                }
             }
-            $found = $query();
-            if ($search !== '') {
-                $found->where('(' . $db->quoteName('title') . ' LIKE :search OR ' . $db->quoteName('alias') . ' LIKE :search2)')
-                    ->bind(':search', $like)
-                    ->bind(':search2', $like);
-            }
-            $rows = [...$rows, ...$db->setQuery($found, 0, self::LIMIT)->loadObjectList()];
 
+            $rows = $ids === [] ? [] : $db->setQuery($query()->whereIn($db->quoteName('id'), $ids))->loadObjectList();
+            if ($picked === [] || $search !== '') {
+                $found = $query();
+                if ($search !== '') {
+                    $found->where('(' . $db->quoteName('title') . ' LIKE :search OR ' . $db->quoteName('alias') . ' LIKE :search2)')
+                        ->bind(':search', $like)
+                        ->bind(':search2', $like);
+                }
+                $rows = [...$rows, ...$db->setQuery($found, 0, self::LIMIT + 1)->loadObjectList()];
+            }
+
+            $parents = self::parents($db, $table, $rows);
             $options = [];
             foreach ($rows as $row) {
-                $alias = strtolower((string) ($row->alias ?? ''));
-                $depth = max(0, (int) ($row->level ?? 1) - 1);
-                $options[$alias] = ['text' => str_repeat('- ', $depth) . (string) ($row->title ?? ''), 'value' => $alias];
+                $id = (int) ($row->id ?? 0);
+                $options["{$kind}:{$id}"] = [
+                    'text' => implode(' › ', [...($parents[$id] ?? []), (string) ($row->title ?? '')]),
+                    'value' => "{$kind}:{$id}",
+                    'hint' => '#' . $id,
+                ];
             }
             if ($options !== []) {
                 $groups[] = ['label' => (string) $label, 'options' => array_values($options)];
@@ -146,6 +170,45 @@ final class BuilderOptions
         }
 
         return $groups;
+    }
+
+    /**
+     * The titles of each row's ancestors (nested set: lft/rgt), root excluded, in one query.
+     *
+     * @param array<int, \stdClass> $rows
+     *
+     * @return array<int, list<string>> row id => ancestor titles, outermost first
+     */
+    private static function parents(DatabaseInterface $db, string $table, array $rows): array
+    {
+        $nested = $rows;
+        if ($nested === []) {
+            return [];
+        }
+
+        $minLft = min(array_map(static fn(\stdClass $row): int => (int) $row->lft, $nested));
+        $maxRgt = max(array_map(static fn(\stdClass $row): int => (int) $row->rgt, $nested));
+        $query = $db->createQuery()
+            ->select($db->quoteName(['title', 'lft', 'rgt']))
+            ->from($db->quoteName($table))
+            ->where($db->quoteName('level') . ' > 0')
+            ->where($db->quoteName('lft') . ' < :maxlft')
+            ->where($db->quoteName('rgt') . ' > :minrgt')
+            ->bind(':maxlft', $maxRgt, ParameterType::INTEGER)
+            ->bind(':minrgt', $minLft, ParameterType::INTEGER)
+            ->order($db->quoteName('lft') . ' ASC');
+        $candidates = $db->setQuery($query)->loadObjectList();
+
+        $out = [];
+        foreach ($nested as $row) {
+            foreach ($candidates as $parent) {
+                if ((int) $parent->lft < (int) $row->lft && (int) $parent->rgt > (int) $row->rgt) {
+                    $out[(int) $row->id][] = (string) $parent->title;
+                }
+            }
+        }
+
+        return $out;
     }
 
     /** @return list<array{text: string, value: string}> */
@@ -183,13 +246,32 @@ final class BuilderOptions
 
         $options = [];
         foreach ($rows as $row) {
-            $depth = 0;
-            for ($id = (int) $row->id; ($parents[$id] ?? 0) > 0 && $depth < 20; $id = $parents[$id]) {
-                $depth++;
-            }
-            $options[] = ['text' => str_repeat('- ', $depth) . (string) $row->title, 'value' => (string) $row->id];
+            $options[] = ['text' => implode(' › ', [...self::groupPath($rows, $parents, (int) $row->parent_id), (string) $row->title]), 'value' => (string) $row->id, 'hint' => '#' . $row->id];
         }
 
         return $options;
+    }
+
+    /**
+     * Titles of a user group's ancestors, outermost first (at most 20 levels).
+     *
+     * @param array<int, \stdClass> $rows
+     * @param array<int, int> $parents group id => parent id
+     *
+     * @return list<string>
+     */
+    private static function groupPath(array $rows, array $parents, int $parent): array
+    {
+        $titles = [];
+        foreach ($rows as $row) {
+            $titles[(int) $row->id] = (string) $row->title;
+        }
+
+        $path = [];
+        for ($id = $parent, $guard = 0; $id > 0 && isset($titles[$id]) && $guard < 20; $id = $parents[$id] ?? 0, $guard++) {
+            array_unshift($path, $titles[$id]);
+        }
+
+        return $path;
     }
 }

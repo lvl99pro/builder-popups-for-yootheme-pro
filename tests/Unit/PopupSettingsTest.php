@@ -281,6 +281,23 @@ it('defaults the 0.3 settings to off, and keeps Google-safe mode for modal layou
         ->and(PopupSettings::fromProps(['mobile_safe' => true, 'layout' => 'bar-bottom'])->toConfig()['mobileSafe'])->toBeFalse();
 });
 
+it('tells a category from a tag with the same slug through the picked `taxonomy:slug` values', function () {
+    // What Page gives a post in the category "news" (WordPress), and a Joomla article in category 12 tagged 7.
+    $wp = new Popups\Page('post', ['news', 'category:news'], 'en');
+    $joomla = new Popups\Page('article', ['12', 'news', 'category:12', '7', 'summer', 'tag:7'], 'en');
+    $at = static fn(array $props, Popups\Page $page): bool => PopupSettings::fromProps($props)->renderableAt('/x', 0, page: $page);
+
+    expect($at(['terms_show_list' => ['category:news']], $wp))->toBeTrue()
+        ->and($at(['terms_show_list' => ['post_tag:news']], $wp))->toBeFalse()
+        ->and($at(['terms_hide_list' => ['post_tag:news']], $wp))->toBeTrue()
+        // Text typed in older versions still matches any taxonomy.
+        ->and($at(['terms_show' => 'news'], $wp))->toBeTrue()
+        ->and($at(['terms_show_list' => ['category:12']], $joomla))->toBeTrue()
+        ->and($at(['terms_show_list' => ['tag:12']], $joomla))->toBeFalse()
+        ->and($at(['terms_show_list' => ['tag:7']], $joomla))->toBeTrue()
+        ->and($at(['terms_show_list' => ['category:7']], $joomla))->toBeFalse();
+});
+
 it('reads the 0.5 pick lists together with text typed in older versions', function () {
     $post = new Popups\Page('post', ['news'], 'pt_br', 12);
     $at = static fn(array $props, ?Popups\Page $page = null): bool => PopupSettings::fromProps($props)->renderableAt('/x', 0, page: $page ?? $post);

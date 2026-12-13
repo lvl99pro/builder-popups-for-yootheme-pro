@@ -69,6 +69,9 @@ $scenarios = [
         $popup(['title' => 'CT type hide', 'trigger' => 'click', 'popup_key' => 'ct-type-hide', 'types_hide' => 'article'], [$headline('CT')]),
         $popup(['title' => 'CT term yes', 'trigger' => 'click', 'popup_key' => 'ct-term-yes', 'terms_show' => 'other, uncategorised'], [$headline('CT')]),
         $popup(['title' => 'CT term hide', 'trigger' => 'click', 'popup_key' => 'ct-term-hide', 'terms_hide' => 'uncategorised'], [$headline('CT')]),
+        // 0.5 pick list values name one term: the category, not a tag with the same slug / id.
+        $popup(['title' => 'CT pick category', 'trigger' => 'click', 'popup_key' => 'ct-pick-cat', 'terms_show_list' => ['category:2']], [$headline('CT')]),
+        $popup(['title' => 'CT pick tag', 'trigger' => 'click', 'popup_key' => 'ct-pick-tag', 'terms_show_list' => ['tag:2']], [$headline('CT')]),
         $popup(['title' => 'CT lang yes', 'trigger' => 'click', 'popup_key' => 'ct-lang-yes', 'languages' => 'en'], [$headline('CT')]),
         $popup(['title' => 'CT lang no', 'trigger' => 'click', 'popup_key' => 'ct-lang-no', 'languages' => 'pt, zz'], [$headline('CT')]),
     ]],

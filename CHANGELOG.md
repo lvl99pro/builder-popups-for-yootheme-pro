@@ -21,8 +21,26 @@ All notable changes to this project are documented here. Versions follow [Semant
   always win. "Show on URLs" stays for whole sections (`/blog/*`).
   **Upgrading:** text typed in older versions keeps working. It shows in a "(typed)" field under
   the list until you clear it, and counts together with what you pick.
+- **Telling items apart:** every result and pick shows its id in faded text before the name
+  (`#42 About`), and nested pages, categories, tags and Joomla user groups show their path
+  (`Company › About`), so two pages with the same title are no longer indistinguishable.
+- **Long lists:** a search lists at most 50 matches and then says "More results: type to narrow
+  the search"; a field with more than 20 picks shows the first 20 with **Show all (N)** and a
+  **Filter picked** box. The names of the picks are asked by POST in batches of 200, so a rule
+  with 1,000 picks no longer fails with HTTP 414 (URL too long).
+- **Accessibility:** the number of results is announced to screen readers.
+- **Diagnostics:** a failed option search is logged as one line
+  (`popups event=options.failed source=… search_length=… picked=… error="…"`) to the PHP error log
+  (WordPress) or `administrator/logs/popups.php` (Joomla), without the search text.
 
 ### Changed
+
+- **Categories and tags are picked as unique values:** WordPress `taxonomy:slug`
+  (`category:news`, `post_tag:news`), Joomla `category:<id>` / `tag:<id>`. Before, a category and a
+  tag with the same slug (or id) were the same pick and both matched. Values typed in older versions
+  (a plain slug, alias or id) keep matching any taxonomy, as before.
+- If the customizer lacks something the field needs (a future YOOtheme version), the field says so
+  in the browser console, naming the missing piece, instead of failing silently.
 
 - **Element picker:** the Popup element moved from "Basic" to its own **Yoolab** section, where
   all of our elements are grouped, with a blue icon (#4f5bf0) to tell it apart from YOOtheme's.

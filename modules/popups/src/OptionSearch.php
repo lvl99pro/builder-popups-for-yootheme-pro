@@ -5,41 +5,59 @@ declare(strict_types=1);
 namespace Popups;
 
 /**
- * Answers the Popup element's live pick lists (field type `popups-picker`): out of the choices a
- * CMS adapter builds on each request, the ones matching what the editor typed, plus the ones
- * already picked (so their labels show). Optgroups are flattened; the group goes to `group`.
+ * Answers the Popup element's pick lists (field type `popups-picker`, route popups/options):
+ * out of the choices a CMS adapter builds for one source, the ones matching what the editor typed
+ * (at most LIMIT, with `more` telling the field to ask for a narrower search), plus the values
+ * asked by name (`picked`, sent in batches by the field). Optgroups are flattened into `group`.
+ *
+ * An option: `text` (the name, with its parents: "Pricing › About"), `value` (what is stored and
+ * compared on the site), optional `hint` (the id, shown faded so equal names can be told apart)
+ * and `group`.
  */
 final class OptionSearch
 {
     public const SOURCES = ['pages', 'types', 'terms', 'languages', 'roles'];
 
-    private const LIMIT = 50;
+    /** Matches per answer. Adapters fetch LIMIT + 1 so that `more` can be told. */
+    public const LIMIT = 50;
+
+    /** Values asked by name in one request (the field sends batches of 200). */
+    public const MAX_PICKED = 1000;
 
     private const MAX_SEARCH = 100;
 
     /**
-     * The route's answer. `$build(source, search, picked)` returns that source's choices (a CMS
-     * adapter may already narrow them by the search); a failing adapter answers with no choices.
-     * Query: `source`, `search`, `picked` (a JSON array of strings).
+     * The route's answer. `$build(source, search, picked)` returns that source's choices (an
+     * adapter may already narrow them by the search); a failing adapter answers no choices and is
+     * logged through `$log` (one structured line, no personal data).
      *
      * @param callable(string, string, list<string>): list<array<string, mixed>> $build
+     * @param (callable(string): void)|null $log
      *
-     * @return list<array{text: string, value: string, group?: string}>
+     * @return array{options: list<array{text: string, value: string, hint?: string, group?: string}>, more: bool}
      */
-    public static function answer(callable $build, mixed $source, mixed $search, mixed $picked): array
+    public static function answer(callable $build, mixed $source, mixed $search, mixed $picked, ?callable $log = null): array
     {
         $source = self::string($source);
         if (!in_array($source, self::SOURCES, true)) {
-            return [];
+            return ['options' => [], 'more' => false];
         }
 
         $search = mb_substr(trim(self::string($search)), 0, self::MAX_SEARCH);
-        $decoded = is_string($picked) ? json_decode($picked, true) : null;
-        $values = is_array($decoded) ? array_slice(array_values(array_filter($decoded, 'is_string')), 0, 500) : [];
+        $values = self::values($picked);
 
         try {
             $options = $build($source, $search, $values);
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            if ($log !== null) {
+                $log(sprintf(
+                    'popups event=options.failed source=%s search_length=%d picked=%d error="%s"',
+                    $source,
+                    mb_strlen($search),
+                    count($values),
+                    addcslashes(get_class($e) . ': ' . $e->getMessage(), '"\\'),
+                ));
+            }
             $options = [];
         }
 
@@ -48,40 +66,72 @@ final class OptionSearch
 
     /**
      * @param array<string, list<array<string, mixed>>> $lists the adapter's lists, keyed by source
-     * @param list<string> $picked values already picked
+     * @param list<string> $picked values asked by name: always returned, first, never counted
      *
-     * @return list<array{text: string, value: string, group?: string}>
+     * @return array{options: list<array{text: string, value: string, hint?: string, group?: string}>, more: bool}
      */
     public static function filter(array $lists, string $source, string $search, array $picked = []): array
     {
         if (!in_array($source, self::SOURCES, true)) {
-            return [];
+            return ['options' => [], 'more' => false];
         }
 
         $search = mb_substr(trim($search), 0, self::MAX_SEARCH);
         $found = [];
         $known = [];
+        $more = false;
+        $seen = [];
 
         foreach (self::flatten($lists[$source] ?? []) as $option) {
-            $isPicked = in_array($option['value'], $picked, true);
+            if (isset($seen[$option['value']])) {
+                continue;
+            }
+            $seen[$option['value']] = true;
+
+            if (in_array($option['value'], $picked, true)) {
+                $known[] = $option;
+                continue;
+            }
+
             $matches = $search === ''
                 || mb_stripos($option['text'], $search) !== false
-                || mb_stripos($option['value'], $search) !== false;
+                || mb_stripos($option['value'], $search) !== false
+                || mb_stripos($option['hint'] ?? '', $search) !== false;
 
-            if ($isPicked) {
-                $known[] = $option;
-            } elseif ($matches && count($found) < self::LIMIT) {
+            if (!$matches) {
+                continue;
+            }
+            if (count($found) < self::LIMIT) {
                 $found[] = $option;
+            } else {
+                $more = true;
             }
         }
 
-        return [...$known, ...$found];
+        return ['options' => [...$known, ...$found], 'more' => $more];
+    }
+
+    /**
+     * `picked`: a list (JSON body) or a JSON array string (query); strings only, at most MAX_PICKED.
+     *
+     * @return list<string>
+     */
+    private static function values(mixed $picked): array
+    {
+        if (is_string($picked)) {
+            $picked = json_decode($picked, true);
+        }
+        if (!is_array($picked)) {
+            return [];
+        }
+
+        return array_slice(array_values(array_filter($picked, 'is_string')), 0, self::MAX_PICKED);
     }
 
     /**
      * @param list<array<string, mixed>> $options
      *
-     * @return list<array{text: string, value: string, group?: string}>
+     * @return list<array{text: string, value: string, hint?: string, group?: string}>
      */
     private static function flatten(array $options, ?string $group = null): array
     {
@@ -100,6 +150,9 @@ final class OptionSearch
             }
 
             $item = ['text' => self::string($option['text'] ?? $option['value']), 'value' => self::string($option['value'])];
+            if (isset($option['hint']) && self::string($option['hint']) !== '') {
+                $item['hint'] = self::string($option['hint']);
+            }
             if ($group !== null) {
                 $item['group'] = $group;
             }

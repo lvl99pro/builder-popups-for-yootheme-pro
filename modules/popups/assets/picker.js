@@ -2,27 +2,27 @@
  * Builder Popups: field type `popups-picker` for the Popup element's rules.
  *
  * A searchable multi-select whose choices come from the route `popups/options` while the editor
- * types, so a page, category or language created after the customizer opened shows up without a
- * reload. The stored value is a list of strings (page ids, slugs, language codes, role names).
+ * types, so a page, category or language created after the customizer opened shows up. The stored
+ * value is a list of strings (page ids, `taxonomy:slug` / `category:<id>` terms, language codes,
+ * roles). Pages, terms and groups show their parents in the name ("Pricing › About") and their id,
+ * faded, in front of it, so equal names can be told apart.
  *
  * Loaded as a module after YOOtheme's customizer script, which exposes the field registry
- * (window.$fields) and the HTTP client (window.yootheme.http: route + CSRF header). Both are
- * internal and undocumented: if they are missing, nothing is registered, a warning is logged and
- * the rules already saved keep working on the site (they are decided on the server).
+ * (window.$fields), the HTTP client (window.yootheme.http: route + CSRF header) and Vue 2.7. All are
+ * internal and undocumented: if one is missing, nothing is registered, a warning names it, and the
+ * rules already saved keep working on the site (they are decided on the server).
  * Vue 2.7 runtime only (no template compiler), hence a render function.
  *
  * Keyboard: type to search, Up/Down to move, Enter to pick, Escape to close, Backspace on an
- * empty search removes the last pick. ARIA: combobox + listbox pattern.
+ * empty search removes the last pick. ARIA: combobox + listbox, result count in a live region.
  *
- * Removing many: click picks to mark them (toggle buttons), then "Remove selected"; or "Clear
- * all" (asks first).
+ * Many picks: click picks to mark them (toggle buttons), then "Remove selected"; or "Clear all"
+ * (asks first). Past COLLAPSE_AT picks the labels collapse ("Show all") and a filter appears.
  *
- * Cache: nothing is loaded up front; each search is asked when the field is used, then kept for
- * CACHE_MS and shared by every picker field of the customizer (same list + same text = no new
- * request; identical requests in flight are shared). Item names are kept the same way, so opening
- * the Rules tab asks only for the names of picks not seen recently. A reload of the customizer
- * clears it. Trade-off: an item created during those minutes may be missing from a search
- * already made; a different search text, or the reload, shows it.
+ * Requests: nothing is loaded up front. A search (GET) answers at most 50 matches and says when
+ * there are more. Names of picks are asked by POST in batches of NAMES_BATCH (a URL cannot carry
+ * hundreds of values). Answers are kept CACHE_MS and shared by every picker field; identical
+ * requests in flight are shared. A reload of the customizer clears it.
  */
 
 const registry = window.$fields;
@@ -32,14 +32,16 @@ const DEBOUNCE_MS = 250;
 const CACHE_MS = 5 * 60 * 1000;
 const MAX_SEARCHES = 200;
 const MAX_NAMES = 5000;
+const NAMES_BATCH = 200;
+const COLLAPSE_AT = 20;
 
-/** `${source}\u0000${search}` -> {at, promise of the options}. */
+/** `${source}\u0000${search}` -> {at, promise of {options, more}}. */
 const searches = new Map();
-/** `${source}\u0000${value}` -> {at, text}. */
+/** `${source}\u0000${value}` -> {at, text, hint}. */
 const names = new Map();
 
 const fresh = (entry) => entry && Date.now() - entry.at < CACHE_MS;
-const nameText = (option) => (option.group ? `${option.text} · ${option.group}` : option.text);
+const nameKey = (source, value) => `${source}\u0000${value}`;
 
 /** Keeps a bounded Map: drops the oldest entries (insertion order). */
 function bound(map, max) {
@@ -48,60 +50,102 @@ function bound(map, max) {
     }
 }
 
-async function ask(source, search, picked = []) {
-    const options = await http('popups/options').query({ source, search, picked: JSON.stringify(picked) }).get().json();
-    const list = Array.isArray(options) ? options : [];
-    for (const option of list) {
-        names.delete(`${source}\u0000${option.value}`);
-        names.set(`${source}\u0000${option.value}`, { at: Date.now(), text: nameText(option) });
+function remember(source, options) {
+    for (const option of options) {
+        const key = nameKey(source, option.value);
+        names.delete(key);
+        names.set(key, { at: Date.now(), text: option.group ? `${option.text} · ${option.group}` : option.text, hint: option.hint ?? '' });
     }
     bound(names, MAX_NAMES);
-    return list;
 }
 
-/** The options for a search, from the cache when asked less than CACHE_MS ago. */
+/** The route's answer, normalised: {options, more}. */
+function normalise(answer) {
+    const options = Array.isArray(answer?.options) ? answer.options : [];
+    return { options, more: Boolean(answer?.more) };
+}
+
+/** A search, from the cache when asked less than CACHE_MS ago. */
 function searchOptions(source, search) {
     const key = `${source}\u0000${search}`;
     const hit = searches.get(key);
     if (fresh(hit)) {
         return hit.promise;
     }
-    const promise = ask(source, search).catch((error) => {
-        searches.delete(key); // never keep a failure
-        throw error;
-    });
+    const promise = http('popups/options')
+        .query({ source, search })
+        .get()
+        .json()
+        .then((answer) => {
+            const result = normalise(answer);
+            remember(source, result.options);
+            return result;
+        })
+        .catch((error) => {
+            searches.delete(key); // never keep a failure
+            throw error;
+        });
     searches.delete(key);
     searches.set(key, { at: Date.now(), promise });
     bound(searches, MAX_SEARCHES);
     return promise;
 }
 
-/** Names of picked values; asks the server only for the ones not seen recently. */
+/** Names of picked values; asks (POST, in batches) only for the ones not seen recently. */
 async function pickedNames(source, values) {
-    const missing = values.filter((value) => !fresh(names.get(`${source}\u0000${value}`)));
-    if (missing.length) {
-        await ask(source, '', missing);
+    const missing = values.filter((value) => !fresh(names.get(nameKey(source, value))));
+    for (let i = 0; i < missing.length; i += NAMES_BATCH) {
+        const answer = await http('popups/options')
+            .post({ source, search: '', picked: missing.slice(i, i + NAMES_BATCH) })
+            .json();
+        remember(source, normalise(answer).options);
     }
     const found = {};
     for (const value of values) {
-        const entry = names.get(`${source}\u0000${value}`);
+        const entry = names.get(nameKey(source, value));
         if (entry) {
-            found[value] = entry.text;
+            found[value] = { text: entry.text, hint: entry.hint };
         }
     }
     return found;
 }
 
-if (!registry || !http || !registry.FieldText?.extends) {
-    console.warn('[popups] YOOtheme customizer API not found; the Popup rule pick lists are not available.');
+const missingApi = [
+    !registry && 'window.$fields',
+    !registry?.FieldText?.extends && '$fields.FieldText.extends',
+    !http && 'window.yootheme.http',
+].filter(Boolean);
+
+if (missingApi.length) {
+    console.warn(`[popups] YOOtheme customizer API changed (missing: ${missingApi.join(', ')}); the Popup rule pick lists are not available. Saved rules still apply on the site.`);
 } else {
+    const faded = (h, hint) => (hint ? h('span', { staticClass: 'popups-picker-id', style: { opacity: 0.55, fontSize: '0.85em', marginRight: '0.4em', fontVariantNumeric: 'tabular-nums' } }, hint) : null);
+
     registry.FieldPopupsPicker = {
         extends: registry.FieldText.extends,
         // Names avoid the base field API (label, value, options, attributes, …).
         // `shown` = the search the listed options answer; Enter waits until it matches what was typed.
-        // `marked` = picks selected for "Remove selected".
-        data: () => ({ query: '', shown: null, found: [], labels: {}, open: false, active: 0, busy: false, error: '', seq: 0, timer: 0, marked: [] }),
+        // `marked` = picks selected for "Remove selected"; `filter` / `expanded` = the collapsed picks.
+        data: () => ({
+            query: '',
+            shown: null,
+            found: [],
+            more: false,
+            labels: {},
+            open: false,
+            active: 0,
+            busy: false,
+            error: '',
+            seq: 0,
+            timer: 0,
+            marked: [],
+            filter: '',
+            expanded: false,
+        }),
         computed: {
+            source() {
+                return this.field.source ?? '';
+            },
             picked() {
                 const value = this.value;
                 return Array.isArray(value) ? value.map(String) : [];
@@ -118,6 +162,17 @@ if (!registry || !http || !registry.FieldText?.extends) {
             listId() {
                 return `popups-picker-${this._uid}`;
             },
+            /** The picks to show as labels: filtered, then collapsed unless expanded. */
+            visible() {
+                const needle = this.filter.trim().toLowerCase();
+                const list = needle
+                    ? this.picked.filter((value) => {
+                          const label = this.labels[value];
+                          return `${label?.hint ?? ''} ${label?.text ?? value}`.toLowerCase().includes(needle);
+                      })
+                    : this.picked;
+                return this.expanded || needle ? list : list.slice(0, COLLAPSE_AT);
+            },
         },
         watch: {
             choices() {
@@ -125,30 +180,36 @@ if (!registry || !http || !registry.FieldText?.extends) {
             },
         },
         created() {
-            if (this.picked.length) {
-                pickedNames(this.field.source ?? '', this.picked).then(
-                    (found) => Object.entries(found).forEach(([value, text]) => this.$set(this.labels, value, text)),
-                    () => {}, // the picks still show their stored values
-                );
-            }
+            this.loadNames();
         },
         beforeDestroy() {
             clearTimeout(this.timer);
         },
         methods: {
+            loadNames() {
+                if (!this.picked.length) {
+                    return;
+                }
+                pickedNames(this.source, this.picked).then(
+                    (found) => Object.entries(found).forEach(([value, label]) => this.$set(this.labels, value, label)),
+                    () => {}, // the picks still show their stored values
+                );
+            },
             async fetch(search) {
                 const seq = ++this.seq;
                 this.busy = true;
                 this.error = '';
                 try {
-                    const list = await searchOptions(this.field.source ?? '', search);
+                    const { options, more } = await searchOptions(this.source, search);
                     if (seq !== this.seq) {
                         return;
                     }
-                    for (const option of list) {
-                        this.$set(this.labels, option.value, nameText(option));
+                    for (const option of options) {
+                        const entry = names.get(nameKey(this.source, option.value));
+                        this.$set(this.labels, option.value, { text: entry?.text ?? option.text, hint: option.hint ?? '' });
                     }
-                    this.found = list;
+                    this.found = options;
+                    this.more = more;
                     this.shown = search;
                 } catch (error) {
                     if (seq === this.seq) {
@@ -186,6 +247,7 @@ if (!registry || !http || !registry.FieldText?.extends) {
                 if (window.confirm(this.$t('Remove all picked items?'))) {
                     this.value = [];
                     this.marked = [];
+                    this.filter = '';
                 }
             },
             move(step) {
@@ -217,19 +279,23 @@ if (!registry || !http || !registry.FieldText?.extends) {
             },
         },
         render(h) {
-            const chips = this.picked.map((value) => {
-                const text = this.labels[value] ?? value;
+            const link = (text, onClick, extra = {}) =>
+                h('button', { staticClass: 'uk-button uk-button-link uk-text-small uk-margin-small-right', style: { textTransform: 'none' }, attrs: { type: 'button', ...extra }, on: { click: onClick } }, text);
+
+            const chips = this.visible.map((value) => {
+                const label = this.labels[value];
+                const text = label?.text ?? value;
                 const isMarked = this.selected.includes(value);
                 // Marked picks turn red: they go with "Remove selected".
                 return h('span', { key: value, staticClass: 'uk-label uk-margin-xsmall-right uk-margin-xsmall-bottom', class: isMarked ? 'uk-label-danger' : 'uk-label-default', style: { textTransform: 'none' } }, [
                     this.disabled
-                        ? text
+                        ? [faded(h, label?.hint), text]
                         : h('button', {
                               staticClass: 'uk-button uk-button-link',
                               style: { color: 'inherit', lineHeight: 'inherit', textTransform: 'none', fontSize: 'inherit' },
-                              attrs: { type: 'button', title: this.$t('Select to remove'), 'aria-pressed': String(isMarked) },
+                              attrs: { type: 'button', title: this.$t('Select to remove'), 'aria-pressed': String(isMarked), 'data-popups-picker': 'pick' },
                               on: { click: () => this.toggle(value) },
-                          }, text),
+                          }, [faded(h, label?.hint), text]),
                     this.disabled
                         ? null
                         : h('button', {
@@ -240,6 +306,27 @@ if (!registry || !http || !registry.FieldText?.extends) {
                           }, '×'),
                 ]);
             });
+
+            const many = this.picked.length > COLLAPSE_AT;
+            const hidden = this.filter.trim() ? 0 : this.picked.length - this.visible.length;
+            const pickFilter = many
+                ? h('input', {
+                      staticClass: 'uk-input uk-form-small uk-form-width-medium uk-margin-xsmall-bottom',
+                      attrs: { type: 'search', placeholder: this.$t('Filter picked'), 'aria-label': this.$t('Filter picked'), 'data-popups-picker': 'filter' },
+                      domProps: { value: this.filter },
+                      on: { input: (event) => (this.filter = event.target.value) },
+                  })
+                : null;
+
+            const actions =
+                !this.disabled && this.picked.length > 1
+                    ? h('div', { staticClass: 'uk-margin-xsmall-bottom' }, [
+                          this.selected.length ? link(`${this.$t('Remove selected')} (${this.selected.length})`, this.removeSelected, { 'data-popups-picker': 'remove-selected' }) : null,
+                          link(this.$t('Clear all'), this.clearAll, { 'data-popups-picker': 'clear-all' }),
+                          hidden > 0 ? link(`${this.$t('Show all')} (${this.picked.length})`, () => (this.expanded = true), { 'data-popups-picker': 'show-all' }) : null,
+                          many && this.expanded && !this.filter.trim() ? link(this.$t('Show less'), () => (this.expanded = false), { 'data-popups-picker': 'show-less' }) : null,
+                      ])
+                    : null;
 
             const expanded = this.open && !this.disabled;
             const activeId = expanded && this.choices[this.active] ? `${this.listId}-${this.active}` : null;
@@ -286,9 +373,11 @@ if (!registry || !http || !registry.FieldText?.extends) {
                         style: { cursor: 'pointer', padding: '2px 4px', background: isActive ? 'rgba(0,0,0,.06)' : null },
                         // mousedown + preventDefault: picking does not blur the input first.
                         on: { mousedown: (event) => (event.preventDefault(), this.add(option)), mouseenter: () => (this.active = index) },
-                    }, option.text),
+                    }, [faded(h, option.hint), option.text]),
                 );
             });
+
+            const moreNotice = this.more ? h('div', { staticClass: 'uk-text-meta uk-margin-xsmall-top', attrs: { 'data-popups-picker': 'more' } }, this.$t('More results: type to narrow the search')) : null;
 
             let body;
             if (this.error) {
@@ -296,24 +385,25 @@ if (!registry || !http || !registry.FieldText?.extends) {
             } else if (items.length) {
                 body = h('ul', { staticClass: 'uk-nav uk-nav-default', attrs: { id: this.listId, role: 'listbox', 'aria-multiselectable': 'true' } }, items);
             } else {
-                body = h('div', { staticClass: 'uk-text-muted uk-text-small', attrs: { role: 'status' } }, this.busy ? this.$t('Loading…') : this.$t('No matches'));
+                body = h('div', { staticClass: 'uk-text-muted uk-text-small' }, this.busy ? this.$t('Loading…') : this.$t('No matches'));
             }
 
             const list = expanded
-                ? h('div', { staticClass: 'uk-margin-xsmall-top uk-overflow-auto', style: { maxHeight: '200px', border: '1px solid rgba(0,0,0,.1)', padding: '4px 8px' } }, [body])
+                ? h('div', { staticClass: 'uk-margin-xsmall-top uk-overflow-auto', style: { maxHeight: '220px', border: '1px solid rgba(0,0,0,.1)', padding: '4px 8px' } }, [body, moreNotice])
                 : null;
 
-            const link = (text, onClick, extra = {}) =>
-                h('button', { staticClass: 'uk-button uk-button-link uk-text-small uk-margin-small-right', style: { textTransform: 'none' }, attrs: { type: 'button', ...extra }, on: { click: onClick } }, text);
-            const actions =
-                !this.disabled && this.picked.length > 1
-                    ? h('div', { staticClass: 'uk-margin-xsmall-bottom' }, [
-                          this.selected.length ? link(`${this.$t('Remove selected')} (${this.selected.length})`, this.removeSelected, { 'data-popups-picker': 'remove-selected' }) : null,
-                          link(this.$t('Clear all'), this.clearAll, { 'data-popups-picker': 'clear-all' }),
-                      ])
-                    : null;
+            // Screen readers hear how many matches came back (WCAG 4.1.3, status messages).
+            const status = expanded && !this.busy && !this.error ? `${this.$t('Results')}: ${this.choices.length}${this.more ? `. ${this.$t('More results: type to narrow the search')}` : ''}` : '';
+            const live = h('div', { staticClass: 'uk-hidden-visually', attrs: { role: 'status', 'aria-live': 'polite', 'data-popups-picker': 'status' } }, status);
 
-            return h('div', { staticClass: 'popups-picker' }, [chips.length ? h('div', { staticClass: 'uk-margin-xsmall-bottom' }, chips) : null, actions, input, list]);
+            return h('div', { staticClass: 'popups-picker' }, [
+                pickFilter,
+                chips.length ? h('div', { staticClass: 'uk-margin-xsmall-bottom' }, chips) : null,
+                actions,
+                input,
+                list,
+                live,
+            ]);
         },
     };
 }

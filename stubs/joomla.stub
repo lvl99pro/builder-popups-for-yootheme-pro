@@ -187,3 +187,19 @@ namespace Joomla\Event {
         public static function getSubscribedEvents(): array;
     }
 }
+
+namespace Joomla\CMS\Log {
+    class Log
+    {
+        public const ERROR = 8;
+
+        public static function add(string $entry, int $priority = 64, string $category = ''): void {}
+
+        /**
+         * @param array<string, mixed> $options
+         * @param list<string> $categories
+         */
+        public static function addLogger(array $options, int $priorities = 30719, array $categories = [], bool $exclude = false): void {}
+    }
+}
+

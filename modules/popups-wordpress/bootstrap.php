@@ -13,9 +13,11 @@ if (!function_exists('add_action')) {
 }
 
 return [
-    // Live pick lists of the Popup element (field type `popups-picker`); YOOtheme's guard: edit rights.
+    // Live pick lists of the Popup element (field type `popups-picker`); YOOtheme's guard: edit rights (+ CSRF on POST).
     'routes' => [
         ['get', '/popups/options', [BuilderOptions::class, 'search']],
+        // Names of the picks, in batches: too many for a URL (HTTP 414 from ~600 picks).
+        ['post', '/popups/options', [BuilderOptions::class, 'search']],
     ],
 
     'actions' => [

@@ -10,23 +10,28 @@ use YOOtheme\Http\Response;
 
 /**
  * Choices for the Popup element's pick lists (field type `popups-picker`): "Show on pages", content
- * types, categories and tags, languages, roles. Answered by GET popups/options while the editor
- * types, so an item created after the customizer opened shows up. The values are what the rules
- * compare on the site: page ids, post type and term slugs, language codes, role slugs.
+ * types, categories and tags, languages, roles. Answered by popups/options while the editor types
+ * (GET) and when the field needs the names of its picks (POST, in batches). The values are what the
+ * rules compare on the site: page ids, `taxonomy:slug` terms, post type names, language codes,
+ * role slugs. Pages and terms carry their parents in the name and their id as `hint`.
  */
 final class BuilderOptions
 {
-    /** Matches per list (and per taxonomy), as in OptionSearch. */
-    private const LIMIT = 50;
+    /** Fetched per list (and per taxonomy): one more than OptionSearch shows, so it can tell `more`. */
+    private const FETCH = OptionSearch::LIMIT + 1;
 
-    /** GET popups/options. YOOtheme's route guard limits it to users who may edit the theme. */
+    /** GET or POST popups/options. YOOtheme's route guard limits it to users who may edit the theme. */
     public static function search(Request $request, Response $response): Response
     {
         return $response->withJson(OptionSearch::answer(
             self::source(...),
-            $request->getQueryParam('source'),
-            $request->getQueryParam('search'),
-            $request->getQueryParam('picked'),
+            $request->getParam('source'),
+            $request->getParam('search'),
+            $request->getParam('picked'),
+            static function (string $line): void {
+                // One structured line in the PHP error log: an editor's pick list failed.
+                error_log($line); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+            },
         ));
     }
 
@@ -48,12 +53,12 @@ final class BuilderOptions
     }
 
     /**
-     * Pages are searched in the database (a site may have thousands): the first matches by title,
-     * plus the pages already picked so their titles show. Children are indented under their parent.
+     * Pages are searched in the database (a site may have thousands): the first matches by title
+     * (or the id typed), plus the pages asked by name.
      *
      * @param list<string> $picked
      *
-     * @return list<array{text: string, value: string}>
+     * @return list<array{text: string, value: string, hint: string}>
      */
     private static function pages(string $search, array $picked): array
     {
@@ -61,7 +66,7 @@ final class BuilderOptions
             'post_type' => 'page',
             'post_status' => ['publish', 'private'],
             'orderby' => ['menu_order' => 'ASC', 'title' => 'ASC'],
-            'posts_per_page' => self::LIMIT,
+            'posts_per_page' => self::FETCH,
         ];
 
         $ids = array_values(array_filter(array_map('intval', $picked), static fn(int $id): bool => $id > 0));
@@ -70,13 +75,21 @@ final class BuilderOptions
         }
 
         $posts = $ids === [] ? [] : get_posts(['include' => $ids, 'posts_per_page' => count($ids)] + $query);
-        $posts = [...$posts, ...get_posts($query + ($search === '' ? [] : ['s' => $search, 'search_columns' => ['post_title']]))];
+        if ($picked === [] || $search !== '') {
+            $posts = [...$posts, ...get_posts($query + ($search === '' ? [] : ['s' => $search, 'search_columns' => ['post_title']]))];
+        }
 
         $options = [];
         foreach ($posts as $page) {
-            $depth = count(get_post_ancestors($page));
-            $title = $page->post_title !== '' ? $page->post_title : '#' . $page->ID;
-            $options[(string) $page->ID] = ['text' => str_repeat('- ', $depth) . html_entity_decode($title), 'value' => (string) $page->ID];
+            $path = array_map(
+                static fn(int $id): string => self::title(get_the_title($id), $id),
+                array_reverse(array_map('intval', get_post_ancestors($page))),
+            );
+            $options[(string) $page->ID] = [
+                'text' => implode(' › ', [...$path, self::title($page->post_title, $page->ID)]),
+                'value' => (string) $page->ID,
+                'hint' => '#' . $page->ID,
+            ];
         }
 
         return array_values($options);
@@ -98,12 +111,13 @@ final class BuilderOptions
     }
 
     /**
-     * One group per public taxonomy. Searched in the database like pages (a site may have
-     * thousands of tags): the first matches by name or slug, plus the terms already picked.
+     * One group per public taxonomy, searched in the database like pages (a site may have
+     * thousands of tags): the first matches by name or slug, plus the terms asked by name. The
+     * value is `taxonomy:slug`, so a category and a tag with the same slug stay apart.
      *
      * @param list<string> $picked
      *
-     * @return list<array{label: string, options: list<array{text: string, value: string}>}>
+     * @return list<array{label: string, options: list<array{text: string, value: string, hint: string}>}>
      */
     private static function terms(string $search, array $picked): array
     {
@@ -114,13 +128,29 @@ final class BuilderOptions
                 continue;
             }
             $query = ['taxonomy' => $name, 'hide_empty' => false, 'orderby' => 'name'];
-            $terms = $picked === [] ? [] : get_terms($query + ['slug' => $picked]);
-            $found = get_terms($query + ['number' => self::LIMIT] + ($search === '' ? [] : ['search' => $search]));
+            $slugs = [];
+            foreach ($picked as $value) {
+                if (str_starts_with($value, "{$name}:")) {
+                    $slugs[] = substr($value, strlen($name) + 1);
+                }
+            }
+            $terms = $slugs === [] ? [] : get_terms($query + ['slug' => $slugs]);
+            $found = $picked !== [] && $search === '' ? [] : get_terms($query + ['number' => self::FETCH] + ($search === '' ? [] : ['search' => $search]));
             $options = [];
 
             foreach ([...(is_array($terms) ? $terms : []), ...(is_array($found) ? $found : [])] as $term) {
-                $depth = count(get_ancestors($term->term_id, $name, 'taxonomy'));
-                $options[$term->slug] = ['text' => str_repeat('- ', $depth) . html_entity_decode($term->name), 'value' => $term->slug];
+                $path = [];
+                foreach (array_reverse(get_ancestors($term->term_id, $name, 'taxonomy')) as $parent) {
+                    $parentTerm = get_term((int) $parent, $name);
+                    if ($parentTerm instanceof \WP_Term) {
+                        $path[] = html_entity_decode($parentTerm->name);
+                    }
+                }
+                $options["{$name}:{$term->slug}"] = [
+                    'text' => implode(' › ', [...$path, html_entity_decode($term->name)]),
+                    'value' => "{$name}:{$term->slug}",
+                    'hint' => '#' . $term->term_id,
+                ];
             }
 
             if ($options !== []) {
@@ -129,6 +159,11 @@ final class BuilderOptions
         }
 
         return $groups;
+    }
+
+    private static function title(string $title, int $id): string
+    {
+        return $title !== '' ? html_entity_decode($title) : '#' . $id;
     }
 
     /**

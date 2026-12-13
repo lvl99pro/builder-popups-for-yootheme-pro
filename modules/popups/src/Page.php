@@ -14,7 +14,9 @@ final class Page
     /**
      * @param string|null  $type     WordPress post type (post, page, product…); Joomla `article`,
      *                               `category`, `featured`, or the component without `com_`
-     * @param list<string> $terms    lower-case category / tag slugs (Joomla: aliases and ids)
+     * @param list<string> $terms    lower-case category / tag slugs (Joomla: aliases and ids), each
+     *                              also qualified, so a picked value names one term only:
+     *                              WordPress `taxonomy:slug`, Joomla `category:<id>` / `tag:<id>`
      * @param string|null  $language lower-case, `_`-separated (`pt_br`, `en`)
      * @param int|null     $id       WordPress: the post or page being shown (single views only)
      */
@@ -66,10 +68,14 @@ final class Page
         if ($object instanceof \WP_Post && is_singular()) {
             $type = $object->post_type;
             $id = $object->ID;
-            $found = wp_get_post_terms($object->ID, get_object_taxonomies($object->post_type), ['fields' => 'slugs']);
-            $terms = is_array($found) ? $found : [];
+            $found = wp_get_post_terms($object->ID, get_object_taxonomies($object->post_type));
+            foreach (is_array($found) ? $found : [] as $term) {
+                if ($term instanceof \WP_Term) {
+                    $terms = [...$terms, $term->slug, "{$term->taxonomy}:{$term->slug}"];
+                }
+            }
         } elseif ($object instanceof \WP_Term) {
-            $terms = [$object->slug];
+            $terms = [$object->slug, "{$object->taxonomy}:{$object->slug}"];
         }
 
         // Polylang, then WPML, then the site locale.
@@ -110,7 +116,7 @@ final class Page
                 ->join('INNER', $db->quoteName('#__categories', 'c'), $db->quoteName('c.id') . ' = ' . $db->quoteName('a.catid'))
                 ->where($db->quoteName('a.id') . ' = :id')
                 ->bind(':id', $id, \Joomla\Database\ParameterType::INTEGER);
-            $terms = self::idsAndAliases($db->setQuery($query)->loadObjectList());
+            $terms = self::idsAndAliases($db->setQuery($query)->loadObjectList(), 'category');
 
             $typeAlias = 'com_content.article';
             $query = $db->createQuery()
@@ -121,29 +127,34 @@ final class Page
                 ->where($db->quoteName('m.content_item_id') . ' = :item')
                 ->bind(':type', $typeAlias)
                 ->bind(':item', $id, \Joomla\Database\ParameterType::INTEGER);
-            $terms = [...$terms, ...self::idsAndAliases($db->setQuery($query)->loadObjectList())];
+            $terms = [...$terms, ...self::idsAndAliases($db->setQuery($query)->loadObjectList(), 'tag')];
         } elseif ($view === 'category' && $id > 0) {
             $query = $db->createQuery()
                 ->select($db->quoteName(['id', 'alias']))
                 ->from($db->quoteName('#__categories'))
                 ->where($db->quoteName('id') . ' = :id')
                 ->bind(':id', $id, \Joomla\Database\ParameterType::INTEGER);
-            $terms = self::idsAndAliases($db->setQuery($query)->loadObjectList());
+            $terms = self::idsAndAliases($db->setQuery($query)->loadObjectList(), 'category');
         }
 
         return new self($view !== '' ? $view : null, self::lower($terms), $language);
     }
 
     /**
+     * The id, the alias and `<kind>:<id>` — what the pick list stores: unique, unlike an alias
+     * (unique only among siblings) or a bare id (a category and a tag can share it).
+     *
      * @param array<int, \stdClass> $rows
      * @return list<string>
      */
-    private static function idsAndAliases(array $rows): array
+    private static function idsAndAliases(array $rows, string $kind): array
     {
         $out = [];
         foreach ($rows as $row) {
-            $out[] = (string) ($row->id ?? '');
+            $id = (string) ($row->id ?? '');
+            $out[] = $id;
             $out[] = (string) ($row->alias ?? '');
+            $out[] = $id !== '' ? "{$kind}:{$id}" : '';
         }
 
         return array_values(array_filter($out, static fn(string $s): bool => $s !== ''));
