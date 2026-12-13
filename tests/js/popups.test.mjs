@@ -358,3 +358,80 @@ test('inSchedule: start and end dates, old configs pass', async () => {
   assert.equal(inSchedule({ end: 10 }, 10), false);
   assert.equal(inSchedule({ start: 1, end: 10 }, 5), true);
 });
+
+// --- 0.6: weekly schedule, ?popup=, pause media, chain ------------------------------------------
+import { inSchedule as inSchedule06, inWeek, isManual as isManual06, keyFromSearch, pauseMedia, siteClock } from '../../modules/popups/assets/popups.js';
+
+// 2026-12-14 is a Monday. 08:00 UTC = 09:00 in Berlin (CET, UTC+1).
+const MON_0800_UTC = Date.UTC(2026, 11, 14, 8, 0);
+
+test('siteClock: IANA zone, fixed offset, and unknown zone falls back to UTC', () => {
+  assert.deepEqual(siteClock(MON_0800_UTC, 'Europe/Berlin'), { day: 1, minutes: 540 });
+  assert.deepEqual(siteClock(MON_0800_UTC, '-09:00'), { day: 7, minutes: 1380 });
+  assert.deepEqual(siteClock(MON_0800_UTC, 'Not/AZone'), { day: 1, minutes: 480 });
+  assert.deepEqual(siteClock(MON_0800_UTC, 'UTC'), { day: 1, minutes: 480 });
+});
+
+test('inWeek: days and hour window in the site zone', () => {
+  const office = { days: [1, 2, 3, 4, 5], from: 540, to: 1080, tz: 'Europe/Berlin' };
+  assert.equal(inWeek(office, MON_0800_UTC), true); // Monday 09:00 Berlin
+  assert.equal(inWeek(office, MON_0800_UTC - 60000), false); // 08:59
+  assert.equal(inWeek({ ...office, days: [6, 7] }, MON_0800_UTC), false);
+  assert.equal(inWeek(null, MON_0800_UTC), true);
+  assert.equal(inWeek({ days: [], from: null, to: 600, tz: 'UTC' }, MON_0800_UTC), true);
+  assert.equal(inWeek({ days: [], from: 600, to: null, tz: 'UTC' }, MON_0800_UTC), false);
+});
+
+test('inWeek: a window across midnight belongs to the day it started', () => {
+  const fridayNight = { days: [5], from: 22 * 60, to: 2 * 60, tz: 'UTC' };
+  const sat0100 = Date.UTC(2026, 11, 19, 1, 0);
+  const fri2300 = Date.UTC(2026, 11, 18, 23, 0);
+  const sun0100 = Date.UTC(2026, 11, 20, 1, 0);
+  assert.equal(inWeek(fridayNight, fri2300), true);
+  assert.equal(inWeek(fridayNight, sat0100), true);
+  assert.equal(inWeek(fridayNight, sun0100), false);
+  assert.equal(inWeek({ days: [1], from: 22 * 60, to: 2 * 60, tz: 'UTC' }, Date.UTC(2026, 11, 14, 1, 0)), false); // Monday 01:00 = Sunday night
+});
+
+test('inSchedule: the weekly schedule joins the start/end dates', () => {
+  assert.equal(inSchedule06({ week: { days: [6], from: null, to: null, tz: 'UTC' } }, MON_0800_UTC), false);
+  assert.equal(inSchedule06({ start: MON_0800_UTC + 1, week: null }, MON_0800_UTC), false);
+  assert.equal(inSchedule06({}, MON_0800_UTC), true);
+});
+
+test('keyFromSearch: with or without the prefix, hash or nothing', () => {
+  assert.equal(keyFromSearch('?popup=thanks'), 'popups-thanks');
+  assert.equal(keyFromSearch('?utm_source=x&popup=popups-thanks-2'), 'popups-thanks-2');
+  assert.equal(keyFromSearch('?popup=%23popups-offer'), 'popups-offer');
+  assert.equal(keyFromSearch('?popup='), null);
+  assert.equal(keyFromSearch(''), null);
+});
+
+test('isManual: a chained popup counts as opened by the visitor', () => {
+  assert.equal(isManual06('chain'), true);
+  assert.equal(isManual06('hover'), false);
+});
+
+test('pauseMedia: pauses media, messages YouTube/Vimeo players, reloads YouTube without the API', () => {
+  const calls = [];
+  const media = { pause: () => calls.push('media') };
+  const frame = (src) => {
+    const f = { src, sent: [], set: null };
+    f.getAttribute = () => f.src;
+    f.setAttribute = (_n, v) => (f.set = v);
+    f.contentWindow = { postMessage: (m) => f.sent.push(m) };
+    return f;
+  };
+  const yt = frame('https://www.youtube.com/embed/abc?enablejsapi=1');
+  const ytPlain = frame('https://www.youtube-nocookie.com/embed/abc');
+  const vimeo = frame('https://player.vimeo.com/video/1');
+  const form = frame('https://example.com/form');
+  const root = { querySelectorAll: (sel) => (sel === 'video, audio' ? [media] : [yt, ytPlain, vimeo, form]) };
+  pauseMedia(root);
+  assert.deepEqual(calls, ['media']);
+  assert.match(yt.sent[0], /pauseVideo/);
+  assert.equal(ytPlain.set, 'https://www.youtube-nocookie.com/embed/abc');
+  assert.match(vimeo.sent[0], /"pause"/);
+  assert.equal(form.set, null);
+  assert.equal(form.sent.length, 0);
+});

@@ -17,12 +17,16 @@ final class PopupSettings
     /** Traffic-source rule names: campaign parameters and the referrer host. */
     public const SOURCE_NAME = '/^(utm_[a-z]+|gclid|fbclid|msclkid|ttclid|ref|referrer)$/';
     public const LAYOUTS = ['modal', 'fullscreen', 'bar-bottom', 'bar-top', 'slide-in-right', 'slide-in-left'];
-    public const TRIGGERS = ['load', 'delay', 'scroll', 'click', 'exit', 'visible', 'idle', 'event'];
+    public const TRIGGERS = ['load', 'delay', 'scroll', 'click', 'exit', 'visible', 'idle', 'event', 'hover'];
     public const FREQUENCIES = ['always', 'session', 'days'];
     public const WIDTHS = ['small', 'default', 'large', 'expand'];
     public const DEVICES = ['desktop', 'tablet', 'mobile'];
     /** everyone | guests (not logged in) | members (logged in) */
     public const AUDIENCES = ['everyone', 'guests', 'members'];
+    /** "Then open" another popup: when this one closes, or only after a conversion. */
+    public const CHAIN_ON = ['close', 'convert'];
+    /** Builder checkbox suffixes for "Days of the week", ISO-8601 order (1 = Monday). */
+    public const WEEKDAYS = [1 => 'mon', 2 => 'tue', 3 => 'wed', 4 => 'thu', 5 => 'fri', 6 => 'sat', 7 => 'sun'];
 
     private const MAX_DELAY = 3600;
     private const MAX_DAYS = 365;
@@ -94,6 +98,18 @@ final class PopupSettings
         public readonly array $sourcesShow = [],
         /** @var list<array{0: string, 1: string}> */
         public readonly array $sourcesHide = [],
+        /** Seconds after which the open popup closes by itself; 0 = never. */
+        public readonly int $autoClose = 0,
+        /** @var list<int> ISO days of the week (1 = Monday) it may open on; [] = every day. Browser. */
+        public readonly array $weekdays = [],
+        /** Minutes after midnight, site time; null = no limit. "from" > "to" spans midnight. Browser. */
+        public readonly ?int $hoursFrom = null,
+        public readonly ?int $hoursTo = null,
+        /** Zone of the weekly schedule (the site's): an IANA name or an offset such as "+02:00". */
+        public readonly string $timezone = 'UTC',
+        /** Key of the popup to open next ('' = none). */
+        public readonly string $chain = '',
+        public readonly string $chainOn = 'close',
     ) {}
 
     /**
@@ -187,6 +203,13 @@ final class PopupSettings
             abWeight: is_numeric($props['ab_weight'] ?? null) ? self::clamp($props['ab_weight'], 1, self::MAX_WEIGHT) : 1,
             sourcesShow: self::sources($props['sources_show'] ?? ''),
             sourcesHide: self::sources($props['sources_hide'] ?? ''),
+            autoClose: self::clamp($props['auto_close'] ?? 0, 0, self::MAX_DELAY),
+            weekdays: self::weekdays($props),
+            hoursFrom: self::clock($props['hours_from'] ?? ''),
+            hoursTo: self::clock($props['hours_to'] ?? ''),
+            timezone: ($timezone ?? new \DateTimeZone(date_default_timezone_get()))->getName(),
+            chain: self::chainKey($props['chain'] ?? ''),
+            chainOn: self::oneOf($props['chain_on'] ?? null, self::CHAIN_ON, 'close'),
         );
     }
 
@@ -295,7 +318,7 @@ final class PopupSettings
     /**
      * Data for the browser runtime. Only behaviour: no content, no secrets.
      *
-     * @return array{key: string, layout: string, modal: bool, trigger: string, delay: int, scroll: int, selector: string, idle: int, event: string, frequency: string, days: int, backdropClose: bool, devices: list<string>, start: int|null, end: int|null, analytics: bool, countries: array{show: list<string>, hide: list<string>}, priority: int, skipIfShown: bool, mobileSafe: bool, test: string, weight: int, sources: array{show: list<array{0: string, 1: string}>, hide: list<array{0: string, 1: string}>}}
+     * @return array{key: string, layout: string, modal: bool, trigger: string, delay: int, scroll: int, selector: string, idle: int, event: string, frequency: string, days: int, backdropClose: bool, devices: list<string>, start: int|null, end: int|null, analytics: bool, countries: array{show: list<string>, hide: list<string>}, priority: int, skipIfShown: bool, mobileSafe: bool, test: string, weight: int, sources: array{show: list<array{0: string, 1: string}>, hide: list<array{0: string, 1: string}>}, autoClose: int, week: array{days: list<int>, from: int|null, to: int|null, tz: string}|null, chain: string, chainOn: string}
      */
     public function toConfig(): array
     {
@@ -324,7 +347,65 @@ final class PopupSettings
             'test' => $this->abTest,
             'weight' => $this->abWeight,
             'sources' => ['show' => $this->sourcesShow, 'hide' => $this->sourcesHide],
+            'autoClose' => $this->autoClose,
+            // Weekly schedule, read in the browser in the site's zone (cached pages); null = always.
+            'week' => $this->weekdays === [] && $this->hoursFrom === null && $this->hoursTo === null ? null : [
+                'days' => $this->weekdays,
+                'from' => $this->hoursFrom,
+                'to' => $this->hoursTo,
+                'tz' => $this->timezone,
+            ],
+            'chain' => $this->chain,
+            'chainOn' => $this->chainOn,
         ];
+    }
+
+    /**
+     * "Days of the week": a preset (weekdays, weekend) or the custom checkboxes. All seven days, or
+     * none ticked, mean every day.
+     *
+     * @param array<string, mixed> $props
+     *
+     * @return list<int>
+     */
+    private static function weekdays(array $props): array
+    {
+        $days = match ($props['weekdays'] ?? '') {
+            'weekdays' => [1, 2, 3, 4, 5],
+            'weekend' => [6, 7],
+            'custom' => array_keys(array_filter(
+                self::WEEKDAYS,
+                static fn(string $day): bool => self::bool($props["weekday_{$day}"] ?? false),
+            )),
+            default => [],
+        };
+
+        return count($days) === 7 ? [] : $days;
+    }
+
+    /** "9:30" / "09:30" → 570 minutes after midnight; anything else (or empty) → null. */
+    private static function clock(mixed $value): ?int
+    {
+        if (preg_match('/^([01]?\d|2[0-3]):([0-5]\d)$/', self::text($value), $match) !== 1) {
+            return null;
+        }
+
+        return (int) $match[1] * 60 + (int) $match[2];
+    }
+
+    /**
+     * "Then open": the next popup's link as shown on its card ("#popups-thanks", "popups-thanks")
+     * or just its key ("thanks", "Thank you"), made into the full key.
+     */
+    private static function chainKey(mixed $value): string
+    {
+        $slug = self::slug(ltrim(self::text($value), '#'));
+
+        if ($slug === '') {
+            return '';
+        }
+
+        return str_starts_with($slug, 'popups-') ? substr($slug, 0, 50) : 'popups-' . substr($slug, 0, 40);
     }
 
     /**

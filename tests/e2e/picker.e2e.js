@@ -324,12 +324,29 @@ async (page) => {
       check('panel: the trigger reads "Opens"', (await shown('Opens')) === 1);
       check('panel: only the chosen trigger\'s fields show (delay yes, selector no)', (await shown('Delay \\(seconds\\)')) === 1 && (await shown('Selector')) === 0);
       check('panel: Devices sit next to the trigger in Settings', (await shown('Devices')) === 1);
+      // 0.6: auto-close and "Then open"; "When" shows only once a popup to open is typed (never saved).
+      check('panel: "Close by itself after" and "Then open" in Settings', (await shown('Close by itself after \\(seconds\\)')) === 1 && (await shown('Then open')) === 1);
+      const whenBefore = await shown('When');
+      const chainInput = page.locator('input[placeholder="popups-thank-you"]:visible').first();
+      await chainInput.fill('popups-thanks');
+      await page.waitForTimeout(500);
+      check('panel: "When" shows only once "Then open" holds a popup', whenBefore === 0 && (await shown('When')) === 1, `before ${whenBefore}`);
+      await chainInput.fill('');
       await page.getByRole('link', { name: 'Rules', exact: true }).click();
       await page.waitForTimeout(500);
       const before = await shown('Show for traffic sources');
       await page.getByText('Show advanced targeting').click();
       await page.waitForTimeout(500);
       check('panel: empty advanced rules hide until "Show advanced targeting"', before === 0 && (await shown('Show for traffic sources')) === 1, `before ${before}`);
+      // 0.6: weekly schedule; the day checkboxes show only with "Choose days" (never saved).
+      check('panel: "Days of the week" and "Hours" in Rules', (await shown('Days of the week')) === 1 && (await shown('Hours')) === 1);
+      const mondayBefore = await page.getByText('Monday', { exact: true }).locator('visible=true').count();
+      const daysSelect = page.locator('select:visible').filter({ has: page.locator('option', { hasText: 'Choose days' }) }).first();
+      await daysSelect.selectOption({ label: 'Choose days' });
+      await page.waitForTimeout(500);
+      const mondayAfter = await page.getByText('Monday', { exact: true }).locator('visible=true').count();
+      check('panel: the day checkboxes show only with "Choose days"', mondayBefore === 0 && mondayAfter === 1, `before ${mondayBefore}, after ${mondayAfter}`);
+      await daysSelect.selectOption({ label: 'Every day' });
     } catch (error) {
       check('panel: opened through the builder tree', false, error.message.split('\n')[0]);
     }

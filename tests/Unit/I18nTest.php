@@ -89,7 +89,7 @@ function popupsSourceStrings(): array
     $strings[] = (string) (new ReflectionClassConstant(Popups\WordPress\AdminPage::class, 'WELCOME'))->getValue();
 
     // Shared with YOOtheme's own files, which already translate them.
-    $yootheme = ['Popup', 'Width', 'Default', 'Roles', 'Content', 'Settings', 'Advanced'];
+    $yootheme = ['Popup', 'Width', 'Default', 'Roles', 'Content', 'Settings', 'Advanced', 'Hours'];
 
     return array_values(array_diff(array_unique($strings), $yootheme));
 }

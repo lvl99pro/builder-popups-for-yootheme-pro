@@ -4,6 +4,29 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## [Unreleased]
 
+### Added
+
+- **Days of the week and hours** (Rules tab, next to the dates): open only on some days
+  (Monday to Friday, weekends or chosen days) and between two times, in the site's time zone. A
+  start later than the end spans midnight ("Friday 22:00–02:00" includes Saturday 01:00). Read in
+  the browser, so cached pages follow it; links and buttons follow it too, like the dates.
+- **"Then open"** (Settings): when this popup closes, open another popup on the page (its link, as
+  shown on its card), or only after a conversion (a click on `data-popups-convert` inside it). The
+  next popup opens at once, ahead of the queue, also on phones and even if its frequency would
+  skip it; its dates and days still apply.
+- **"Close by itself after N seconds"** (Settings): the countdown pauses while the pointer is over
+  the popup and stops once the visitor clicks or types inside it.
+- **Opens: "When the pointer rests on an element"**: a selector, a moment of rest (300 ms) so a
+  pointer only passing does not count; never on touch screens; frequency applies.
+- **`?popup=key` in the URL** opens the popup on arrival, like `#key`, for mail and ad tools that
+  drop the `#`. The key works with or without its `popups-` prefix.
+
+### Changed
+
+- **Closing a popup stops its sound and video**: `<video>` and `<audio>` pause, YouTube and Vimeo
+  players get a pause command, and a YouTube embed without the player API is reloaded. Other
+  iframes (forms, maps) are left alone.
+
 ## [0.5.1] - 2026-12-13
 
 ### Fixed
