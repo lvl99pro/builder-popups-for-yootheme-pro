@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-13
+
 ### Added
 
 - **JavaScript API** `window.BuilderPopups`: `open(key)`, `close(key?)`, `isOpen(key)`, `keys()`,
