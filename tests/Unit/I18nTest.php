@@ -153,3 +153,30 @@ it('rejects locale names that are not plain codes', function () {
     expect(I18n::file('../pt_BR'))->toBeNull()
         ->and(I18n::file('pt_BR'))->not->toBeNull();
 });
+
+it('reads site overrides after the bundled file, and their strings win', function () {
+    $dir = sys_get_temp_dir() . '/popups-i18n-' . bin2hex(random_bytes(4));
+    mkdir($dir);
+    file_put_contents("{$dir}/pt_BR.json", json_encode(['Close' => 'Sair', 'Extra' => 'Mais']));
+    file_put_contents("{$dir}/it_IT.json", json_encode(['Close' => 'Chiudi', 'Bad' => ['x']]));
+
+    try {
+        I18n::addDirectory($dir . '/');
+        I18n::addDirectory($dir);
+
+        expect(I18n::files('pt_BR'))->toBe([I18n::directory() . '/pt_BR.json', "{$dir}/pt_BR.json"])
+            ->and(I18n::files('it_IT'))->toBe(["{$dir}/it_IT.json"])
+            ->and(I18n::files('../pt_BR'))->toBe([])
+            ->and(I18n::t('Close', [], 'pt_BR'))->toBe('Sair')
+            ->and(I18n::t('Extra', [], 'pt_BR'))->toBe('Mais')
+            ->and(I18n::t('Popup: %label%', ['%label%' => 'Offer'], 'pt_BR'))->toBe('Pop-up: Offer')
+            ->and(I18n::t('Close', [], 'it_IT'))->toBe('Chiudi')
+            ->and(I18n::strings('it_IT'))->toBe(['Close' => 'Chiudi']);
+    } finally {
+        I18n::reset();
+        array_map('unlink', glob("{$dir}/*.json") ?: []);
+        rmdir($dir);
+    }
+
+    expect(I18n::t('Close', [], 'pt_BR'))->toBe('Fechar');
+});

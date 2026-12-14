@@ -51,6 +51,30 @@ export const remember = (cfg, { local, session, allowed, now = Date.now() }, con
   }
 };
 
+/** Clears a popup's frequency cap and past conversion, so its automatic trigger may fire again. */
+export const forget = (key, { local, session }) => {
+  try {
+    for (const store of [local, session]) {
+      store?.removeItem(key);
+      store?.removeItem(`${key}:converted`);
+    }
+  } catch {
+    // Storage unavailable: nothing was stored either.
+  }
+};
+
+/**
+ * Why a popup closed, for the "popups:close" event: set just before dialog.close(), read once by
+ * the close listener. Anything not recorded (a form with method="dialog", other code calling
+ * dialog.close() directly) reports "other".
+ */
+const closeReasons = new WeakMap();
+const shut = (dialog, reason) => {
+  if (!dialog.open) return;
+  closeReasons.set(dialog, reason);
+  dialog.close();
+};
+
 /** Device class from the viewport width, with UIkit's breakpoints (@s 640px, @m 960px). */
 export const deviceFor = (width) => (width < 640 ? 'mobile' : width < 960 ? 'tablet' : 'desktop');
 
@@ -458,15 +482,17 @@ function start() {
         event.preventDefault();
         const leaving = popup.leaving;
         popup.leaving = null;
-        dialog.close();
+        shut(dialog, 'continue');
         if (leaving) follow(leaving);
       } else if (target?.closest('[data-popups-close]')) {
         event.preventDefault();
-        dialog.close();
+        shut(dialog, 'button');
       } else if (popup.cfg.backdropClose && popup.cfg.layout === 'modal' && isBackdropClick(dialog, event)) {
-        dialog.close();
+        shut(dialog, 'backdrop');
       }
     });
+    // Escape on a modal: the browser closes it after "cancel".
+    dialog.addEventListener('cancel', () => closeReasons.set(dialog, 'escape'));
 
     dialog.addEventListener('close', () => {
       popup.leaving = null; // closed without "Continue": the visitor stays
@@ -476,7 +502,9 @@ function start() {
       // Non-modal popups: give focus back only when it was inside the popup. The visitor may have
       // moved on (typing in another field) since it appeared.
       const hadFocus = popup.shownModal || dialog.contains(document.activeElement);
-      emit('close', popup);
+      const reason = closeReasons.get(dialog) ?? 'other';
+      closeReasons.delete(dialog);
+      emit('close', popup, { reason, trigger: lastTrigger.get(popup.cfg.key) ?? '', converted: Boolean(popup.converted) });
       if (hadFocus && popup.opener?.isConnected) popup.opener.focus();
       popup.opener = null;
       // "Then open": the next popup opens at once, ahead of the queue (it continues this one).
@@ -528,7 +556,7 @@ function start() {
         const previous = current;
         handover = { popup, trigger, opener: previous.opener };
         previous.opener = null;
-        previous.dialog.close();
+        shut(previous.dialog, 'swap');
         return;
       }
       enqueue(queue, { popup, trigger });
@@ -538,6 +566,16 @@ function start() {
     if (modal && automatic && !now) {
       if (!batch.some((request) => request.popup === popup)) batch.push({ popup, trigger });
       if (batch.length === 1) setTimeout(flushBatch, 0);
+      return;
+    }
+    // Site code may veto this opening (popups:beforeopen + preventDefault). The next queued modal
+    // then gets its turn, as if this one had opened and closed.
+    const detail = { key: popup.cfg.key, ...(popup.cfg.test && { test: popup.cfg.test }), trigger };
+    if (!popup.dialog?.open && !document.dispatchEvent(new CustomEvent('popups:beforeopen', { detail, cancelable: true }))) {
+      if (modal && !current) {
+        const waiting = queue.shift();
+        if (waiting) open(waiting.popup, waiting.trigger, waiting.opener ?? null, true);
+      }
       return;
     }
     const dialog = mount(popup);
@@ -647,7 +685,7 @@ function start() {
     const dialog = document.activeElement?.closest?.('dialog[data-popups-dialog][open]');
     if (dialog && !dialog.matches(':modal')) {
       event.preventDefault();
-      dialog.close();
+      shut(dialog, 'escape');
     }
   });
 
@@ -681,13 +719,28 @@ function start() {
       let closed = false;
       for (const popup of targets) {
         if (popup?.dialog?.open) {
-          popup.dialog.close();
+          shut(popup.dialog, 'api');
           closed = true;
         }
       }
       return closed;
     },
     isOpen: (key) => Boolean(find(key)?.dialog?.open),
+    /** True when a frequency cap or a past conversion stops the popup's automatic trigger. */
+    isCapped: (key) => {
+      const popup = find(key);
+      return popup ? capped(popup.cfg, env()) : false;
+    },
+    /**
+     * Clears the cap and conversion stored for a popup (also one that is not on this page). Takes
+     * effect on the next page view, or for triggers that can fire again (hover, event).
+     */
+    resetCap(key) {
+      const wanted = normalizeKey(key);
+      if (!wanted) return false;
+      forget(wanted, env());
+      return true;
+    },
     /** Keys of the popups on this page. */
     keys: () => (scan(), popups.filter((p) => p.template.isConnected).map((p) => p.cfg.key)),
   });
@@ -930,7 +983,7 @@ function autoClose(dialog, seconds) {
     started = performance.now();
     timer = setTimeout(() => {
       controller.abort();
-      if (dialog.open) dialog.close();
+      shut(dialog, 'auto');
     }, left);
   };
   const pause = () => {

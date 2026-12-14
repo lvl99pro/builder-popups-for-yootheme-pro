@@ -149,6 +149,68 @@ async (page) => {
   check('api: unknown key returns false', (await api(() => window.BuilderPopups.open('nope') || window.BuilderPopups.isOpen(42))) === false);
   check('api: the API object cannot be replaced piecemeal', await api(() => Object.isFrozen(window.BuilderPopups)));
 
+  // 0.9: why it closed, veto before opening.
+  const closeDetail = (action) => page.evaluate((a) => new Promise((resolve) => {
+    document.addEventListener('popups:close', (e) => resolve(e.detail), { once: true });
+    setTimeout(() => resolve({ timeout: true }), 2000);
+    if (a === 'api') window.BuilderPopups.close('api-a');
+    if (a === 'button') document.querySelector('dialog[open] [data-popups-close]')?.click();
+  }), action);
+  await api(() => window.BuilderPopups.open('api-a'));
+  await waitOpen('API A', 2000);
+  const byApi = await closeDetail('api');
+  check('close reason: api, with the trigger that opened it', byApi.reason === 'api' && byApi.trigger === 'api' && byApi.converted === false, JSON.stringify(byApi));
+  await api(() => window.BuilderPopups.open('api-a'));
+  await waitOpen('API A', 2000);
+  const byButton = await closeDetail('button');
+  check('close reason: button', byButton.reason === 'button', JSON.stringify(byButton));
+  const reasonOf = async (act) => {
+    await api(() => { window.popupsE2eReason = null; document.addEventListener('popups:close', (e) => { window.popupsE2eReason = e.detail.reason; }, { once: true }); });
+    await api(() => window.BuilderPopups.open('api-a'));
+    await waitOpen('API A', 2000);
+    await act();
+    await page.waitForFunction(() => window.popupsE2eReason !== null, null, { timeout: 2000 }).catch(() => {});
+    return api(() => window.popupsE2eReason);
+  };
+  check('close reason: escape', (await reasonOf(() => page.keyboard.press('Escape'))) === 'escape');
+  check('close reason: backdrop', (await reasonOf(() => page.mouse.click(5, 5))) === 'backdrop');
+  const vetoed = await api(() => {
+    let seen = null;
+    document.addEventListener('popups:beforeopen', (e) => { seen = e.detail; e.preventDefault(); }, { once: true });
+    const returned = window.BuilderPopups.open('api-a');
+    return { returned, seen, open: window.BuilderPopups.isOpen('api-a') };
+  });
+  check('beforeopen: preventDefault stops the opening', vetoed.returned === true && vetoed.open === false
+    && vetoed.seen?.key === 'popups-api-a' && vetoed.seen?.trigger === 'api', JSON.stringify(vetoed));
+  check('beforeopen: the next opening is not vetoed', (await api(() => window.BuilderPopups.open('api-a'))) === true && (await waitOpen('API A', 2000)));
+  await api(() => window.BuilderPopups.close());
+  check('api: isCapped is false for click popups and unknown keys', await api(() =>
+    window.BuilderPopups.isCapped('api-a') === false && window.BuilderPopups.isCapped('nope') === false));
+  check('api: resetCap rejects an empty key', await api(() => window.BuilderPopups.resetCap('') === false && window.BuilderPopups.resetCap(null) === false));
+
+  // A strict Content-Security-Policy (no inline scripts, no eval): the runtime still works and
+  // causes no violation of its own. YOOtheme's inline scripts may be blocked; that is not ours.
+  const v07 = url('v07');
+  const cspRoute = (u) => u.href === v07;
+  await page.route(cspRoute, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': "script-src 'self'; object-src 'none'; base-uri 'none'" } });
+  });
+  await page.addInitScript(() => {
+    window.popupsE2eCsp = [];
+    document.addEventListener('securitypolicyviolation', (e) => window.popupsE2eCsp.push(`${e.violatedDirective} ${e.blockedURI} ${e.sourceFile}`));
+  });
+  await page.goto(v07);
+  await page.waitForFunction(() => window.BuilderPopups && !Array.isArray(window.BuilderPopups), null, { timeout: 4000 }).catch(() => {});
+  check('csp: under script-src \'self\' the API opens a popup', (await api(() => window.BuilderPopups?.open?.('api-a') === true)) && (await waitOpen('API A', 2000)));
+  // Inline scripts of the page (the fixtures' own, YOOtheme's) are reported with the page URL; the
+  // plugin's runtime is popups.js and its configs are JSON blocks, which CSP never reports.
+  const ownViolations = await api(() => window.popupsE2eCsp.filter((v) => /popups\.(js|css)/.test(v)));
+  const allViolations = await api(() => window.popupsE2eCsp.length);
+  check('csp: no violation caused by the plugin', ownViolations.length === 0, `${ownViolations.join(' | ')} (page total ${allViolations})`);
+  await page.unroute(cspRoute);
+  await closeOpen();
+
   await fresh('consent');
   await page.waitForTimeout(1500);
   check('consent (site manager): an automatic modal waits while its banner shows', (await openDialogs()).length === 0);
@@ -158,6 +220,9 @@ async (page) => {
   await page.waitForTimeout(200); // the dialog's close event (which remembers it) is a later task
   check('consent (site manager): no functional consent → remembered for the session only', await api(() =>
     sessionStorage.getItem('popups-consent-wait') === '1' && localStorage.getItem('popups-consent-wait') === null));
+  check('api: isCapped is true once an automatic popup was shown', await api(() => window.BuilderPopups.isCapped('consent-wait') === true));
+  check('api: resetCap clears it', await api(() => window.BuilderPopups.resetCap('#consent-wait') === true
+    && window.BuilderPopups.isCapped('consent-wait') === false && sessionStorage.getItem('popups-consent-wait') === null));
 
   // --- external link warning ---------------------------------------------------------------------
   // Leaving the sandbox is answered by Playwright itself: nothing goes to the internet.

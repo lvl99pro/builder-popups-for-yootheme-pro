@@ -17,9 +17,8 @@ final class CustomizerTranslations
 
     public function handle(): void
     {
-        $file = I18n::file($this->translator->getLocale());
-
-        if ($file !== null) {
+        // Bundled file first, then the site's overrides: later files win (Translator::addResource merges).
+        foreach (I18n::files($this->translator->getLocale()) as $file) {
             $this->translator->addResource($file);
         }
     }

@@ -160,6 +160,16 @@ with the page `external` (asks before another site, shows the host, Stay keeps t
 follows the link, `target="_blank"` in a new tab with `noopener`, a site in "never ask", mailto
 and Ctrl/Cmd+click left alone). The other sites are answered by Playwright (`context.route`), so
 nothing leaves the sandbox. Picker suite (WordPress) 54/54 with the panel check of its fields.
+Result 2026-12-13 (0.9.0-dev, same stacks): WordPress 165/165, Joomla 168/168 with the 0.9 API
+checks on the page `v07` (close reasons api / button / escape / backdrop with the opening trigger,
+`popups:beforeopen` veto, `isCapped` / `resetCap`) and a strict policy injected by Playwright
+(`script-src 'self'`): the API still opens a popup and no violation comes from `popups.js`; the
+page's own inline scripts (fixtures, YOOtheme) are blocked, 6 on WordPress and 4 on Joomla. Site
+translations checked by hand: WordPress `wp-content/languages/popups/it_IT.json` read by
+`I18n::t()`; Joomla `media/popups/languages/en_GB.json` changed the "Stay" button text in the page
+HTML, and the bundled text returned once the file was removed. The wp-cli container of the Horizon
+stack was run as a one-shot `docker run --volumes-from horizon-demo-web-1` (its compose folder in
+`/tmp` was gone). Picker suite not rerun: no builder field changed.
 
 ## Consent banners from other plugins (WordPress, manual, 2026-12-13)
 

@@ -4,6 +4,20 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-13
+
+### Added
+
+- JavaScript API: `BuilderPopups.isCapped(key)` (is the popup's automatic trigger stopped by its
+  frequency cap or a past conversion?) and `BuilderPopups.resetCap(key)` (forget them).
+- Event `popups:beforeopen` (cancelable): `preventDefault()` stops an opening; the next popup in
+  the queue gets its turn.
+- `popups:close` tells why it closed (`detail.reason`: `button`, `escape`, `backdrop`, `auto`,
+  `continue`, `api`, `swap`, `other`), with the opening `trigger` and `converted`.
+- Site translations that survive updates: `wp-content/languages/popups/<locale>.json` (WordPress)
+  or `media/popups/languages/<locale>.json` (Joomla), read after the plugin's own file.
+- README: events table, Google Tag Manager recipe, Content-Security-Policy notes, translations.
+
 ## [0.8.0] - 2026-12-13
 
 ### Added
@@ -356,6 +370,12 @@ First release, for WordPress and Joomla.
 
 Tested with YOOtheme Pro 5.0.56 on WordPress 7.1 and Joomla 6.2, PHP 8.4.
 
+[0.9.0]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.9.0
+[0.8.0]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.8.0
+[0.7.0]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.7.0
+[0.6.0]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.6.0
+[0.5.1]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.5.1
+[0.5.0]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.5.0
 [0.4.1]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.4.1
 [0.4.0]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.4.0
 [0.3.0]: https://github.com/lvl99pro/builder-popups-for-yootheme-pro/releases/tag/v0.3.0
