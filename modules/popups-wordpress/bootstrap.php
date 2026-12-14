@@ -16,6 +16,11 @@ if (!function_exists('add_action')) {
 // $popup = ['key' => 'popups-…', 'name' => …, 'layout' => …, 'trigger' => …].
 \Popups\Gate::use(static fn(bool $show, array $popup): bool => (bool) apply_filters('builder_popups_show', $show, $popup));
 
+// Site translations that survive updates: wp-content/languages/popups/<locale>.json.
+if (\defined('WP_LANG_DIR')) {
+    \Popups\I18n::addDirectory(\constant('WP_LANG_DIR') . '/popups');
+}
+
 return [
     // Live pick lists of the Popup element (field type `popups-picker`); YOOtheme's guard: edit rights (+ CSRF on POST).
     'routes' => [

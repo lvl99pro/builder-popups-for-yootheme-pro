@@ -21,6 +21,11 @@ if (!class_exists(\Joomla\CMS\Factory::class)) {
     return (bool) $event->getArgument('show', $show);
 });
 
+// Site translations that survive updates: media/popups/languages/<locale>.json.
+if (\defined('JPATH_ROOT')) {
+    \Popups\I18n::addDirectory(\constant('JPATH_ROOT') . '/media/popups/languages');
+}
+
 return [
     // Live pick lists of the Popup element (field type `popups-picker`); YOOtheme's guard: edit rights (+ CSRF on POST).
     'routes' => [

@@ -2,11 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { capped, copyLink, effectiveFrequency, remember, scrollReached, storageAllowed } from '../../modules/popups/assets/popups.js';
+import { capped, copyLink, effectiveFrequency, forget, remember, scrollReached, storageAllowed } from '../../modules/popups/assets/popups.js';
 
 const store = () => {
   const m = new Map();
-  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), map: m };
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), map: m };
 };
 const env = (allowed = true, now = 1_000_000) => ({ local: store(), session: store(), allowed, now });
 const cfg = (over = {}) => ({ key: 'popups-test', trigger: 'delay', frequency: 'session', days: 7, ...over });
@@ -79,6 +79,25 @@ test('blocked storage never caps and never throws', () => {
   const e = { local: broken, session: broken, allowed: true };
   assert.doesNotThrow(() => remember(cfg(), e));
   assert.equal(capped(cfg(), e), false);
+});
+
+test('forget clears caps and conversions in both stores, and only for that popup', () => {
+  const e = env();
+  const c = cfg({ frequency: 'days' });
+  remember(c, e);
+  remember(c, e, true);
+  remember(cfg({ frequency: 'session' }), e);
+  e.session.setItem('popups-other', '1');
+  assert.equal(capped(c, e), true);
+  forget('popups-test', e);
+  assert.equal(capped(c, e), false);
+  assert.equal(capped(cfg({ frequency: 'session' }), e), false);
+  assert.equal(e.session.getItem('popups-other'), '1');
+});
+
+test('forget never throws on blocked storage', () => {
+  const broken = { removeItem: () => { throw new Error('SecurityError'); } };
+  assert.doesNotThrow(() => forget('popups-test', { local: broken, session: null }));
 });
 
 test('scrollReached', () => {

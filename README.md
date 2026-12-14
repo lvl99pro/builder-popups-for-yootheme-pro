@@ -127,6 +127,8 @@ BuilderPopups.open('thanks');   // true when it opens or waits its turn; false: 
 BuilderPopups.close('thanks');  // true when it was open; close() closes every open popup
 BuilderPopups.isOpen('thanks'); // boolean
 BuilderPopups.keys();           // keys of the popups on this page
+BuilderPopups.isCapped('offer'); // true when its frequency cap or a past conversion stops its automatic trigger
+BuilderPopups.resetCap('offer'); // forgets that cap and conversion (e.g. after logout); next page view
 
 // Code that may run before the plugin's script: queue a function, it gets the API.
 (window.BuilderPopups = window.BuilderPopups || []).push((api) => api.open('thanks'));
@@ -134,6 +136,64 @@ BuilderPopups.keys();           // keys of the popups on this page
 
 An opening by the API counts like a click: no frequency cap, devices or sources, but dates and days
 apply. Its events carry `detail.trigger === 'api'`.
+
+### Events
+
+All on `document`, with `detail.key` (and `detail.test` in an A/B test).
+
+| Event | `detail` | |
+|---|---|---|
+| `popups:ready` | `keys` | the API is ready |
+| `popups:beforeopen` | `trigger` | cancelable: `event.preventDefault()` stops this opening (the next popup in the queue gets its turn) |
+| `popups:open` | `trigger` | `load`, `delay`, `scroll`, `exit`, `visible`, `idle`, `hover`, `event`, `external`, `click`, `link`, `chain`, `api` |
+| `popups:close` | `reason`, `trigger`, `converted` | `reason`: `button`, `escape`, `backdrop`, `auto` (closed by itself), `continue` (external link followed), `api`, `swap` (a link inside opened another popup), `other` |
+| `popups:convert` | | a `[data-popups-convert]` element was clicked |
+
+```js
+// Never interrupt a checkout with an automatic popup.
+document.addEventListener('popups:beforeopen', (event) => {
+  if (document.body.classList.contains('woocommerce-checkout') && event.detail.trigger !== 'click') event.preventDefault();
+});
+```
+
+### Google Tag Manager
+
+With "Analytics" on in a popup's Advanced tab, the plugin pushes to the `dataLayer` (or calls
+`gtag` when the page has it, never both): events `popups_open`, `popups_close`,
+`popups_convert` with `popup_key`, `popup_trigger` and, in an A/B test, `popup_test`. In GTM:
+
+1. Variables → New → Data Layer Variable `popup_key` (and `popup_trigger`, `popup_test`).
+2. Triggers → New → Custom Event, event name `popups_open|popups_close|popups_convert`, "Use
+   regex matching".
+3. Tags → GA4 Event, event name `{{Event}}`, parameters `popup_key` = `{{popup_key}}`, …
+
+With a consent banner the events are sent only after "statistics" is accepted (see below).
+
+### Content-Security-Policy
+
+The runtime is one same-origin file (`popups.js`, a module) plus a stylesheet: it needs no
+`'unsafe-inline'` and no `'unsafe-eval'` in `script-src` (checked in the e2e suite under
+`script-src 'self'`). The `<script type="application/json">` blocks are data, which CSP does not
+block. What else a policy must allow:
+
+- `connect-src 'self'` when a popup uses countries (it reads `/cdn-cgi/trace`, Cloudflare's own path).
+- `frame-src` for videos inside popups (e.g. `https://www.youtube-nocookie.com https://player.vimeo.com`).
+- The popup's content is builder content: YOOtheme's own inline styles and scripts follow the
+  theme's needs, not the plugin's. The customizer preview card uses an inline `style` attribute
+  (customizer only).
+
+### Translations
+
+The plugin ships English, Brazilian Portuguese, German, Spanish and French. To add a language or
+change a text without editing the plugin (updates replace its folder), put a file with the same
+format, named by locale, in:
+
+- WordPress: `wp-content/languages/popups/<locale>.json` (e.g. `it_IT.json`)
+- Joomla: `media/popups/languages/<locale>.json`
+
+It is read after the plugin's own file and its texts win. Keys are the English texts, as in
+`modules/popups/languages/pt_BR.json`. A key that YOOtheme also uses (e.g. `Settings`) changes
+YOOtheme's own label too: only translate the plugin's texts.
 
 ### Hide a popup on the server
 

@@ -12,36 +12,82 @@ use function YOOtheme\app;
  * Translations: one JSON file per locale in `languages/`, keyed by the English text, the same
  * format as YOOtheme's own customizer files. The customizer reads them through YOOtheme's
  * Translator (builder labels); PHP output (site, admin pages) through `t()`.
+ *
+ * Sites can add or correct translations without editing the plugin: a file with the same name in
+ * an override directory (outside the plugin folder, so updates keep it) is read after the bundled
+ * one, and its strings win.
  */
 final class I18n
 {
     /** @var array<string, array<string, string>> */
     private static array $strings = [];
 
+    /** @var list<string> */
+    private static array $overrides = [];
+
     public static function directory(): string
     {
         return \dirname(__DIR__) . '/languages';
     }
 
-    /** The file for a locale such as `pt_BR`, or null when there is none. */
+    /** Adds a site-owned directory of `<locale>.json` files, read after the bundled ones. */
+    public static function addDirectory(string $directory): void
+    {
+        $directory = rtrim($directory, '/\\');
+        if ($directory !== '' && !\in_array($directory, self::$overrides, true)) {
+            self::$overrides[] = $directory;
+            self::$strings = [];
+        }
+    }
+
+    /** Forgets the override directories (tests). */
+    public static function reset(): void
+    {
+        self::$overrides = [];
+        self::$strings = [];
+    }
+
+    /** The bundled file for a locale such as `pt_BR`, or null when there is none. */
     public static function file(string $locale): ?string
     {
+        return self::files($locale)[0] ?? null;
+    }
+
+    /**
+     * Every file for a locale, bundled first, then the overrides in the order they were added.
+     * When the plugin ships none for the locale, the list starts with an override.
+     *
+     * @return list<string>
+     */
+    public static function files(string $locale): array
+    {
         if (preg_match('/^[a-z]{2,3}(_[A-Za-z0-9]+)*$/', $locale) !== 1) {
-            return null;
+            return [];
         }
 
-        $file = self::directory() . "/{$locale}.json";
+        $files = [];
+        foreach ([self::directory(), ...self::$overrides] as $directory) {
+            $file = "{$directory}/{$locale}.json";
+            if (is_file($file)) {
+                $files[] = $file;
+            }
+        }
 
-        return is_file($file) ? $file : null;
+        return $files;
     }
 
     /** @return array<string, string> */
     public static function strings(string $locale): array
     {
         if (!isset(self::$strings[$locale])) {
-            $file = self::file($locale);
-            $data = $file === null ? null : json_decode((string) file_get_contents($file), true);
-            self::$strings[$locale] = \is_array($data) ? array_filter($data, 'is_string') : [];
+            $strings = [];
+            foreach (self::files($locale) as $file) {
+                $data = json_decode((string) file_get_contents($file), true);
+                if (\is_array($data)) {
+                    $strings = array_replace($strings, array_filter($data, 'is_string'));
+                }
+            }
+            self::$strings[$locale] = $strings;
         }
 
         return self::$strings[$locale];

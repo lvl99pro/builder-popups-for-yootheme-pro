@@ -4,6 +4,18 @@ All notable changes to this project are documented here. Versions follow [Semant
 
 ## [Unreleased]
 
+### Added
+
+- JavaScript API: `BuilderPopups.isCapped(key)` (is the popup's automatic trigger stopped by its
+  frequency cap or a past conversion?) and `BuilderPopups.resetCap(key)` (forget them).
+- Event `popups:beforeopen` (cancelable): `preventDefault()` stops an opening; the next popup in
+  the queue gets its turn.
+- `popups:close` tells why it closed (`detail.reason`: `button`, `escape`, `backdrop`, `auto`,
+  `continue`, `api`, `swap`, `other`), with the opening `trigger` and `converted`.
+- Site translations that survive updates: `wp-content/languages/popups/<locale>.json` (WordPress)
+  or `media/popups/languages/<locale>.json` (Joomla), read after the plugin's own file.
+- README: events table, Google Tag Manager recipe, Content-Security-Policy notes, translations.
+
 ## [0.8.0] - 2026-12-13
 
 ### Added
