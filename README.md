@@ -7,7 +7,7 @@ triggers, frequency caps and accessible defaults. Open source (MIT).
 - **Licence:** MIT (GPL-compatible, so it can be combined with WordPress and Joomla). YOOtheme Pro is not included; see `NOTICE`.
 - **Feasibility spike:** [`spike/README.md`](spike/README.md)
 
-## Status — 0.8: WordPress and Joomla (inline element, site-wide popups, triggers, layouts, rules picked from lists, weekly schedule, chained popups, analytics, A/B tests, developer API, consent banners, external link warning, five languages)
+## Status — 0.9: WordPress and Joomla (inline element, site-wide popups, triggers, layouts, rules picked from lists, weekly schedule, chained popups, analytics, A/B tests, developer API and events, consent banners, external link warning, five languages plus site translations)
 
 | Works | Not yet |
 |---|---|
@@ -15,6 +15,7 @@ triggers, frequency caps and accessible defaults. Open source (MIT).
 | Layouts: modal (small / default / large / expand), **fullscreen**, bar top / bottom, **slide-in** bottom right / left (bars and slide-ins are non-modal and keep focus on the page) | |
 | Triggers: load, delay (waits for a visible tab), scroll %, click selector, `#key` links, `[data-popups-open]`, **exit intent** (top edge; touch: fast scroll up after reading 30 %), **element visible**, **inactivity**, **page event** (e.g. `wpcf7mailsent`, Form Bridge `bfforms:sent`) | WP Rocket (commercial): not tested; the free plugins that rewrite HTML/JS are, see below |
 | Frequency: every view, once per session, don't show again for N days, stop after `[data-popups-convert]` | |
+| **0.9 (developers)**: `isCapped` / `resetCap`, cancelable `popups:beforeopen`, close reason in `popups:close`, site translation files that survive updates; guides for Google Tag Manager and Content-Security-Policy. See [For developers](#for-developers) | |
 | **External link warning** (0.8): Opens "When a link to another site is clicked": asks before the visitor leaves for another domain, with Continue / Stay buttons, sites that never ask and an optional selector | |
 | **0.7 (developers)**: JavaScript API `window.BuilderPopups` (open, close, isOpen, keys), a server-side hook to hide a popup (WordPress filter `builder_popups_show`, Joomla event `onBuilderPopupsShow`), and consent banners from Complianz, CookieYes or the site's own tool. See [For developers](#for-developers) | |
 | **0.6**: days of the week and hours (site time zone, across midnight), "Then open" another popup on close or after a conversion, "Close by itself after N seconds" (pauses under the pointer), opens on hover, `?popup=key` links, sound and video stop when a popup closes | |
